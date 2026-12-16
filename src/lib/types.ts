@@ -1,0 +1,73 @@
+export type ComplexSummary = {
+  id: string;
+  name: string;
+  aliases: string[];
+  lines: string[];
+  lat: number;
+  lon: number;
+  borough: string | null;
+};
+
+export type RouteMeta = { id: string; label: string; color: string; text: string; name: string };
+
+export type HintCategory =
+  | "demographic"
+  | "civic"
+  | "socioeconomic"
+  | "transit_stats"
+  | "transit_structure"
+  | "built_env"
+  | "visual"
+  | "giveaway";
+
+export type HintRender =
+  | { kind: "stat_list"; items: { label: string; value: string }[] }
+  | { kind: "line_chart"; series: { label: string; values: number[] }[]; xLabels: string[]; yLabel?: string }
+  | { kind: "bars"; items: { label: string; value: number; display: string }[]; unit?: string }
+  | { kind: "markers"; lines: string[]; caption?: string }
+  | { kind: "text"; body: string };
+
+export type HintPayload = {
+  typeId: string;
+  category: HintCategory;
+  title: string;
+  render: HintRender;
+  source: string;
+  /** Shown after the round ends ("Why this hint?") */
+  explain: string;
+};
+
+export type GuessFeedback = {
+  complexId: string;
+  name: string;
+  correct: boolean;
+  distanceKm: number;
+  bearingDeg: number;
+  compass: string;
+  stopsAway: number | null;
+  sharesLine: boolean;
+};
+
+export type DailyView = {
+  region: string;
+  date: string;
+  puzzleNo: number;
+  totalSteps: number;
+  maxAttempts: number;
+  hints: HintPayload[];
+  guesses: GuessFeedback[];
+  multiplier: number;
+  finished: boolean;
+  result?: DailyResult;
+};
+
+export type DailyResult = {
+  score: number;
+  solved: boolean;
+  hintsUsed: number;
+  wrongGuesses: number;
+  answer: ComplexSummary;
+  neighborhood: string | null;
+  ladder: HintPayload[];
+  shareText: string;
+};

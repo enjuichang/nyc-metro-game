@@ -1,0 +1,177 @@
+[
+ {
+  "id": "A",
+  "label": "A",
+  "color": "#0062CF",
+  "text": "#FFFFFF",
+  "name": "8 Avenue Express"
+ },
+ {
+  "id": "C",
+  "label": "C",
+  "color": "#0062CF",
+  "text": "#FFFFFF",
+  "name": "8 Avenue Local"
+ },
+ {
+  "id": "E",
+  "label": "E",
+  "color": "#0062CF",
+  "text": "#FFFFFF",
+  "name": "8 Avenue Local"
+ },
+ {
+  "id": "B",
+  "label": "B",
+  "color": "#EB6800",
+  "text": "#FFFFFF",
+  "name": "6 Avenue Express"
+ },
+ {
+  "id": "D",
+  "label": "D",
+  "color": "#EB6800",
+  "text": "#FFFFFF",
+  "name": "6 Avenue Express"
+ },
+ {
+  "id": "F",
+  "label": "F",
+  "color": "#EB6800",
+  "text": "#FFFFFF",
+  "name": "Queens Blvd Express/6 Av Local"
+ },
+ {
+  "id": "M",
+  "label": "M",
+  "color": "#EB6800",
+  "text": "#FFFFFF",
+  "name": "Queens Blvd Local/6 Av Local"
+ },
+ {
+  "id": "G",
+  "label": "G",
+  "color": "#799534",
+  "text": "#FFFFFF",
+  "name": "Brooklyn-Queens Crosstown"
+ },
+ {
+  "id": "J",
+  "label": "J",
+  "color": "#8E5C33",
+  "text": "#FFFFFF",
+  "name": "Nassau St Local"
+ },
+ {
+  "id": "Z",
+  "label": "Z",
+  "color": "#8E5C33",
+  "text": "#FFFFFF",
+  "name": "Nassau St Express"
+ },
+ {
+  "id": "L",
+  "label": "L",
+  "color": "#7C858C",
+  "text": "#FFFFFF",
+  "name": "14 St-Canarsie Local"
+ },
+ {
+  "id": "N",
+  "label": "N",
+  "color": "#F6BC26",
+  "text": "#000000",
+  "name": "Broadway Local"
+ },
+ {
+  "id": "Q",
+  "label": "Q",
+  "color": "#F6BC26",
+  "text": "#000000",
+  "name": "Broadway Express"
+ },
+ {
+  "id": "R",
+  "label": "R",
+  "color": "#F6BC26",
+  "text": "#000000",
+  "name": "Broadway Local"
+ },
+ {
+  "id": "W",
+  "label": "W",
+  "color": "#F6BC26",
+  "text": "#000000",
+  "name": "Broadway Local"
+ },
+ {
+  "id": "GS",
+  "label": "S",
+  "color": "#7C858C",
+  "text": "#FFFFFF",
+  "name": "42 St Shuttle"
+ },
+ {
+  "id": "FS",
+  "label": "S",
+  "color": "#7C858C",
+  "text": "#FFFFFF",
+  "name": "Franklin Avenue Shuttle"
+ },
+ {
+  "id": "H",
+  "label": "S",
+  "color": "#7C858C",
+  "text": "#FFFFFF",
+  "name": "Rockaway Park Shuttle"
+ },
+ {
+  "id": "1",
+  "label": "1",
+  "color": "#D82233",
+  "text": "#FFFFFF",
+  "name": "Broadway - 7 Avenue Local"
+ },
+ {
+  "id": "2",
+  "label": "2",
+  "color": "#D82233",
+  "text": "#FFFFFF",
+  "name": "7 Avenue Express"
+ },
+ {
+  "id": "3",
+  "label": "3",
+  "color": "#D82233",
+  "text": "#FFFFFF",
+  "name": "7 Avenue Express"
+ },
+ {
+  "id": "4",
+  "label": "4",
+  "color": "#009952",
+  "text": "#FFFFFF",
+  "name": "Lexington Avenue Express"
+ },
+ {
+  "id": "5",
+  "label": "5",
+  "color": "#009952",
+  "text": "#FFFFFF",
+  "name": "Lexington Avenue Express"
+ },
+ {
+  "id": "6",
+  "label": "6",
+  "color": "#009952",
+  "text": "#FFFFFF",
+  "name": "Lexington Avenue Local"
+ },
+ {
+  "id": "7",
+  "label": "7",
+  "color": "#9A38A1",
+  "text": "#FFFFFF",
+  "name": "Flushing Local"
+ }
+]

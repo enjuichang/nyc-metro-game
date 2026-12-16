@@ -1,26 +1,66 @@
 @import "tailwindcss";
 
+/* Design tokens (doc 11 §2.1). Dark mode is the "night platform" theme. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --ink: #111418;
+  --paper: #f7f6f2;
+  --card: #ffffff;
+  --line: #e4e2dc;
+  --muted: #6b7280;
+  --go: #1f9d55;
+  --warn: #e8a317;
+  --stop: #d64541;
+  --accent: #2f6feb;
+  --band: #111418;
+  --band-text: #ffffff;
 }
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --ink: #f2f1ec;
+    --paper: #0e1013;
+    --card: #181b20;
+    --line: #2a2e35;
+    --muted: #9aa1ad;
+    --band: #000000;
+    --band-text: #ffffff;
   }
 }
 
+@theme inline {
+  --color-ink: var(--ink);
+  --color-paper: var(--paper);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-muted: var(--muted);
+  --color-go: var(--go);
+  --color-warn: var(--warn);
+  --color-stop: var(--stop);
+  --color-accent: var(--accent);
+  --color-band: var(--band);
+  --color-band-text: var(--band-text);
+  --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
+  --radius-card: 12px;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes flip-in {
+  from { transform: perspective(600px) rotateX(-80deg); opacity: 0; }
+  to { transform: perspective(600px) rotateX(0); opacity: 1; }
+}
+.flip-in { animation: flip-in 200ms ease-out both; transform-origin: top; }
+@keyframes pulse-go {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--go) 60%, transparent); }
+  100% { box-shadow: 0 0 0 18px transparent; }
+}
+.pulse-go { animation: pulse-go 700ms ease-out 2; }
+@media (prefers-reduced-motion: reduce) {
+  .flip-in { animation: fade 150ms both; }
+  .pulse-go { animation: none; }
+  @keyframes fade { from { opacity: 0 } to { opacity: 1 } }
 }

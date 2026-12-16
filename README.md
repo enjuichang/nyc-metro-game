@@ -1,36 +1,47 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Next Stop
 
-## Getting Started
+A daily guessing game for NYC subway stations, built from the design docs in the project folder (`nyc-subway-game-docs/`).
 
-First, run the development server:
+## Run it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # set GAME_SECRET to any long random string
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The daily game works with no database: guest attempts are kept in a signed, httpOnly cookie, and the server never sends the answer until the round ends. Supabase adds accounts, saved results and the leaderboard.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Supabase
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Create a project at supabase.com.
+2. Run `supabase/migrations/*.sql`, then `supabase/seed.sql` (SQL editor, or `supabase db push` with the CLI). PostGIS is enabled by the migration.
+3. Authentication → Providers: turn on Email, and Google (needs a Google Cloud OAuth client; redirect URI is `https://<project>.supabase.co/auth/v1/callback`).
+4. Authentication → URL configuration: add `http://localhost:3000/auth/callback` and your production `/auth/callback` URL.
+5. Put the project URL, publishable key and secret key in `.env.local` (see `.env.example`).
 
-## Learn More
+## Layout
 
-To learn more about Next.js, take a look at the following resources:
+| Path | What |
+|---|---|
+| `pipeline/build_nyc.py` | Builds station complexes and hint features from MTA GTFS + NYC neighborhood boundaries |
+| `src/data/nyc/` | Pipeline output: `complexes.json` (public), `features.json` (server only), `routes.json`, `edges.json` |
+| `src/lib/hints/providers.ts` | One `HintProvider` per hint type (doc 05). Add a provider to add a hint |
+| `src/lib/ladder.ts`, `daily.ts`, `engine.ts` | Ladder builder, daily station picker, daily state machine |
+| `src/lib/scoring.ts` | Daily and duel scoring (docs 02 §4, 03 §4), with tests |
+| `src/app/api/v1/daily/[region]/[action]` | `start`, `reveal`, `guess` |
+| `supabase/` | Schema, RLS and seed data |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Rebuilding the station data
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+mkdir -p .cache/gtfs && curl -L -o .cache/gtfs.zip https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip && unzip -o .cache/gtfs.zip -d .cache/gtfs
+curl -L -o .cache/NTA.geo.json https://raw.githubusercontent.com/nycehs/NYC_geography/master/NTA.geo.json
+pip install shapely && npm run build:data && node scripts/make-seed.mjs
+```
 
-## Deploy on Vercel
+## Tests
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+`npm test`
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Not affiliated with or endorsed by the MTA.
