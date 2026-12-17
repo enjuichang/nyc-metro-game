@@ -1,0 +1,19 @@
+{
+ "acs": "ACS 2020-2024 5-year",
+ "ridership_window": {
+  "start": "2025-12-11",
+  "end": "2026-12-11"
+ },
+ "city": {
+  "median_income": 80483.0,
+  "foreign_born": 0.366,
+  "race": {
+   "hispanic": 0.285,
+   "white": 0.31,
+   "black": 0.204,
+   "asian": 0.146
+  },
+  "transit_commute": 0.44,
+  "harris_2024": 0.681
+ }
+}

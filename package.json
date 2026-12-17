@@ -10,7 +10,9 @@
     "predev": "node scripts/copy-maplibre-worker.mjs",
     "prebuild": "node scripts/copy-maplibre-worker.mjs",
     "test": "vitest run",
-    "build:data": "python3 pipeline/build_nyc.py --gtfs .cache/gtfs --nta .cache/NTA.geo.json --out src/data/nyc"
+    "build:data": "python3 pipeline/build_nyc.py --gtfs .cache/gtfs --nta .cache/NTA.geo.json --out src/data/nyc",
+    "fetch:enrich": "bash pipeline/fetch_enrich_nyc.sh",
+    "build:enrich": "python3 pipeline/enrich_nyc.py --gtfs .cache/gtfs --cache .cache --out src/data/nyc"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

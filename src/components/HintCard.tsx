@@ -50,7 +50,7 @@ function HintBody({ hint }: { hint: HintPayload }) {
       return (
         <ul className="space-y-2">
           {r.items.map((i) => (
-            <li key={i.label} className="grid grid-cols-[4rem_1fr_auto] items-center gap-3 text-sm">
+            <li key={i.label} className="grid grid-cols-[8.5rem_1fr_auto] items-center gap-3 text-sm">
               <span className="font-bold">{i.label}</span>
               <span className="h-3 rounded-full bg-paper">
                 <span className="block h-3 rounded-full bg-[#0072B2]" style={{ width: `${(i.value / max) * 100}%` }} />
@@ -81,29 +81,44 @@ function LineChart({ series, xLabels }: { series: { label: string; values: numbe
   const n = xLabels.length;
   const x = (i: number) => P.l + (i / (n - 1)) * (W - P.l - P.r);
   const y = (v: number) => H - P.b - (v / max) * (H - P.t - P.b);
-  const s = series[0];
-  const path = s.values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
-  const area = `${path}L${x(n - 1)},${H - P.b}L${x(0)},${H - P.b}Z`;
+  const COLORS = ["#0072B2", "#E69F00"];
+  const paths = series.map((s) => s.values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(""));
+  const area = `${paths[0]}L${x(n - 1)},${H - P.b}L${x(0)},${H - P.b}Z`;
+  const fmt = (v: number) => Math.round(v).toLocaleString("en-US");
   return (
     <figure>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={s.label}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={series.map((s) => s.label).join(" and ")}>
         {[0, 0.5, 1].map((f) => (
           <g key={f}>
             <line x1={P.l} x2={W - P.r} y1={y(max * f)} y2={y(max * f)} stroke="var(--line)" />
-            <text x={P.l - 4} y={y(max * f) + 4} fontSize="10" textAnchor="end" fill="var(--muted)">{Math.round(max * f)}</text>
+            <text x={P.l - 4} y={y(max * f) + 4} fontSize="10" textAnchor="end" fill="var(--muted)">{max * f >= 10000 ? `${Math.round((max * f) / 1000)}k` : fmt(max * f)}</text>
           </g>
         ))}
-        <path d={area} fill="#0072B2" opacity="0.15" />
-        <path d={path} fill="none" stroke="#0072B2" strokeWidth="2.5" strokeLinejoin="round" />
+        {series.length === 1 && <path d={area} fill={COLORS[0]} opacity="0.15" />}
+        {paths.map((d, k) => (
+          <path key={k} d={d} fill="none" stroke={COLORS[k % COLORS.length]} strokeWidth="2.5" strokeLinejoin="round" strokeDasharray={k ? "6 4" : undefined} />
+        ))}
         {xLabels.map((l, i) => (i % 3 === 0 ? <text key={i} x={x(i)} y={H - 6} fontSize="10" textAnchor="middle" fill="var(--muted)">{l}</text> : null))}
       </svg>
-      <figcaption className="text-xs text-muted">{s.label}</figcaption>
+      <figcaption className="flex flex-wrap gap-x-4 text-xs text-muted">
+        {series.map((s, k) => (
+          <span key={s.label} className="inline-flex items-center gap-1">
+            {series.length > 1 && <span className="inline-block h-0.5 w-4" style={{ background: COLORS[k % COLORS.length] }} />}
+            {s.label}
+          </span>
+        ))}
+      </figcaption>
       <details className="mt-1 text-xs">
         <summary className="cursor-pointer text-muted">Show as a table</summary>
         <table className="mt-1 w-full">
+          {series.length > 1 && (
+            <thead>
+              <tr><th />{series.map((s) => <th key={s.label} className="text-right font-normal text-muted">{s.label}</th>)}</tr>
+            </thead>
+          )}
           <tbody>
             {xLabels.map((l, i) => (
-              <tr key={i}><td>{l}</td><td className="text-right">{s.values[i]}</td></tr>
+              <tr key={i}><td>{l}</td>{series.map((s) => <td key={s.label} className="text-right">{fmt(s.values[i])}</td>)}</tr>
             ))}
           </tbody>
         </table>

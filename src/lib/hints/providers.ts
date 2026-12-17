@@ -1,5 +1,5 @@
 import "server-only";
-import type { ComplexFeatures } from "../region.server";
+import { getEnrichMeta, type ComplexFeatures } from "../region.server";
 import { getComplexes, getRoutes } from "../region";
 import { bearingDeg, compass, distanceKm } from "../geo";
 import type { ComplexSummary, HintCategory, HintPayload } from "../types";
@@ -30,9 +30,150 @@ const ordinal = (n: number) => {
   const s = ["th", "st", "nd", "rd"], v = n % 100;
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 };
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+const money = (x: number) => `$${(Math.round(x / 1000) * 1000).toLocaleString("en-US")}`;
+const millions = (x: number) => (x >= 1e6 ? `${(x / 1e6).toFixed(1).replace(/\.0$/, "")} million` : `${(Math.round(x / 1000) * 1000).toLocaleString("en-US")}`);
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const monthYear = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+const acsSource = (region: string, table: string) =>
+  `U.S. Census Bureau, ${getEnrichMeta(region)?.acs ?? "ACS 5-year"} estimates (table ${table}), census tracts within 400 m`;
+const ridershipSource = (region: string) => {
+  const w = getEnrichMeta(region)?.ridership_window;
+  if (!w) return "MTA Subway Hourly Ridership, data.ny.gov";
+  // the window end is exclusive, so the last day counted is the day before
+  const last = new Date(Date.parse(w.end) - 86400000).toISOString().slice(0, 10);
+  return `MTA Subway Hourly Ridership, data.ny.gov (${monthYear(w.start)} to ${monthYear(last)})`;
+};
 const routeLabel = (region: string, id: string) => getRoutes(region).find((r) => r.id === id)?.label ?? id;
 
 export const PROVIDERS: HintProvider[] = [
+  {
+    id: "census.race_ethnicity",
+    category: "demographic",
+    baseTier: 1,
+    build: ({ region, features }) => {
+      const c = features.census;
+      if (!c) return null;
+      const items = [
+        { label: "Hispanic or Latino", v: c.race.hispanic },
+        { label: "White", v: c.race.white },
+        { label: "Black", v: c.race.black },
+        { label: "Asian", v: c.race.asian },
+        { label: "Another race or 2+", v: c.race.other },
+      ];
+      return {
+        typeId: "census.race_ethnicity",
+        category: "demographic",
+        title: "Who lives within a 5-minute walk",
+        render: { kind: "bars", items: items.map((i) => ({ label: i.label, value: i.v, display: pct(i.v) })) },
+        source: acsSource(region, "B03002"),
+        explain:
+          "Residents of the census tracts around the station, as they described themselves to the Census Bureau. White, Black and Asian count only people who are not Hispanic or Latino. Each tract counts in proportion to how much of it lies within 400 m.",
+      };
+    },
+  },
+  {
+    id: "census.income",
+    category: "socioeconomic",
+    baseTier: 1.5,
+    build: ({ region, features }) => {
+      const m = features.census?.median_income;
+      const city = getEnrichMeta(region)?.city.median_income;
+      if (!m || !city) return null;
+      const ratio = m / city;
+      const compare =
+        ratio >= 0.9 && ratio <= 1.1 ? "About the same" : ratio > 1 ? `${ratio.toFixed(1)}× the city median` : `${Math.round(ratio * 100)}% of the city median`;
+      return {
+        typeId: "census.income",
+        category: "socioeconomic",
+        title: "Household income nearby",
+        render: {
+          kind: "stat_list",
+          items: [
+            { label: "Median household income, about", value: money(m) },
+            { label: `Compared with the city (${money(city)})`, value: compare },
+          ],
+        },
+        source: acsSource(region, "B19013"),
+        explain: "A population-weighted average of the median incomes of the census tracts within 400 m, so it is an estimate, not an exact median.",
+      };
+    },
+  },
+  {
+    id: "census.foreign_born",
+    category: "demographic",
+    baseTier: 2,
+    build: ({ region, features }) => {
+      const f = features.census?.foreign_born;
+      const city = getEnrichMeta(region)?.city.foreign_born;
+      if (f == null || city == null) return null;
+      return {
+        typeId: "census.foreign_born",
+        category: "demographic",
+        title: "Residents born outside the U.S.",
+        render: {
+          kind: "bars",
+          items: [
+            { label: "Near here", value: f, display: pct(f) },
+            { label: "Whole city", value: city, display: pct(city) },
+          ],
+        },
+        source: acsSource(region, "B05002"),
+        explain: "The share of residents near the station who were born outside the United States, next to the citywide share.",
+      };
+    },
+  },
+  {
+    id: "census.commute_mode",
+    category: "socioeconomic",
+    baseTier: 2,
+    build: ({ region, features }) => {
+      const c = features.census?.commute;
+      if (!c) return null;
+      const items = [
+        { label: "Transit", v: c.transit },
+        { label: "Car", v: c.car },
+        { label: "Walk", v: c.walk },
+        { label: "Bike", v: c.bike },
+        { label: "From home", v: c.home },
+        { label: "Other", v: c.other },
+      ];
+      return {
+        typeId: "census.commute_mode",
+        category: "socioeconomic",
+        title: "How workers who live nearby get to work",
+        render: { kind: "bars", items: items.map((i) => ({ label: i.label, value: i.v, display: pct(i.v) })) },
+        source: acsSource(region, "B08301"),
+        explain: "Car use rises toward the edges of the city and walking rises in the densest neighborhoods. \"From home\" means people who work from home.",
+      };
+    },
+  },
+  {
+    id: "election.pres_2024",
+    category: "civic",
+    baseTier: 2,
+    build: ({ region, features }) => {
+      const e = features.election_2024;
+      if (!e) return null;
+      const city = getEnrichMeta(region)?.city.harris_2024;
+      const other = Math.max(0, 1 - e.harris - e.trump);
+      return {
+        typeId: "election.pres_2024",
+        category: "civic",
+        title: "How the blocks around this station voted for president in 2024",
+        render: {
+          kind: "bars",
+          items: [
+            { label: "Harris", value: e.harris, display: pct(e.harris) },
+            { label: "Trump", value: e.trump, display: pct(e.trump) },
+            { label: "Other", value: other, display: pct(other) },
+          ],
+        },
+        source: "NYC Board of Elections, 2024 general election results by election district, districts within 400 m",
+        explain: `Vote shares from the election districts around the station${city != null ? `. Citywide, Harris received ${pct(city)} of the vote` : ""}. Election districts are small, so this reflects the blocks right around the station.`,
+      };
+    },
+  },
   {
     id: "service.hourly_curve",
     category: "transit_stats",
@@ -90,6 +231,57 @@ export const PROVIDERS: HintProvider[] = [
         render: { kind: "bars", items: items.map((i) => ({ label: i.label, value: i.m ?? 0, display: fmtHeadway(i.m) })), unit: "min" },
         source: GTFS,
         explain: "Short waits mean several lines share the platform. Long late-night gaps point to a single line on the edge of the network.",
+      };
+    },
+  },
+  {
+    id: "ridership.hourly_curve",
+    category: "transit_stats",
+    baseTier: 3,
+    build: ({ region, features }) => {
+      const r = features.ridership;
+      if (!r || !r.weekday.some((x) => x > 0)) return null;
+      const order = Array.from({ length: 24 }, (_, i) => (i + 4) % 24);
+      return {
+        typeId: "ridership.hourly_curve",
+        category: "transit_stats",
+        title: "Riders entering each hour, on an average day",
+        render: {
+          kind: "line_chart",
+          series: [
+            { label: "Weekday", values: order.map((h) => r.weekday[h]) },
+            { label: "Weekend", values: order.map((h) => r.weekend[h]) },
+          ],
+          xLabels: order.map(hourLabel),
+          yLabel: "Entries per hour",
+        },
+        source: ridershipSource(region),
+        explain: "A sharp morning peak means people live nearby and leave for work. An evening peak or a busy weekend points to jobs, shopping or nightlife.",
+      };
+    },
+  },
+  {
+    id: "ridership.rank",
+    category: "transit_stats",
+    baseTier: 3,
+    build: ({ region, features }) => {
+      const r = features.ridership;
+      if (!r) return null;
+      const avgWeekday = r.weekday.reduce((a, b) => a + b, 0);
+      return {
+        typeId: "ridership.rank",
+        category: "transit_stats",
+        title: "How many people enter this station",
+        render: {
+          kind: "stat_list",
+          items: [
+            { label: "Entries in a year, about", value: millions(r.annual) },
+            { label: "Entries on an average weekday, about", value: (Math.round(avgWeekday / 100) * 100).toLocaleString("en-US") },
+            { label: "Rank among stations", value: `${ordinal(r.rank)} of ${r.ranked_of}` },
+          ],
+        },
+        source: ridershipSource(region),
+        explain: "Entries count people tapping or swiping in with OMNY or MetroCard. Transfers inside the system are not counted.",
       };
     },
   },

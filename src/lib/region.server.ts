@@ -1,6 +1,7 @@
 import "server-only";
 import featuresNyc from "@/data/nyc/features.json";
 import edgesNyc from "@/data/nyc/edges.json";
+import enrichNyc from "@/data/nyc/enrich_meta.json";
 
 export type ComplexFeatures = {
   neighborhood: string | null;
@@ -13,12 +14,41 @@ export type ComplexFeatures = {
   terminal_for: string[];
   hourly_trains: number[];
   neighbors: { id: string; lines: string[] }[];
+  /** ACS 5-year, area-weighted over census tracts within 400 m (pipeline/enrich_nyc.py) */
+  census?: {
+    population: number;
+    race: Record<"hispanic" | "white" | "black" | "asian" | "other", number>;
+    median_income: number | null;
+    foreign_born: number | null;
+    commute: Record<"transit" | "car" | "walk" | "bike" | "home" | "other", number> | null;
+  } | null;
+  /** 2024 presidential vote shares, area-weighted over election districts within 400 m */
+  election_2024?: { harris: number; trump: number; votes: number } | null;
+  /** Average entries per hour (index 0 = midnight) and yearly total over the ridership window */
+  ridership?: { weekday: number[]; weekend: number[]; annual: number; rank: number; ranked_of: number } | null;
+};
+
+export type EnrichMeta = {
+  acs: string;
+  ridership_window: { start: string; end: string };
+  city: {
+    median_income: number;
+    foreign_born: number;
+    race: Record<"hispanic" | "white" | "black" | "asian", number>;
+    transit_commute: number;
+    harris_2024: number;
+  };
 };
 
 type Edge = { a: string; b: string; lines: string[] };
 
 const FEATURES: Record<string, Record<string, ComplexFeatures>> = { nyc: featuresNyc as Record<string, ComplexFeatures> };
 const EDGES: Record<string, Edge[]> = { nyc: edgesNyc as Edge[] };
+const ENRICH: Record<string, EnrichMeta> = { nyc: enrichNyc as EnrichMeta };
+
+export function getEnrichMeta(region: string) {
+  return ENRICH[region] ?? null;
+}
 
 export function getFeatures(region: string, complexId: string) {
   return FEATURES[region]?.[complexId] ?? null;
