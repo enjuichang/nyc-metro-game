@@ -44,7 +44,7 @@ const ridershipSource = (region: string) => {
   const last = new Date(Date.parse(w.end) - 86400000).toISOString().slice(0, 10);
   return `MTA Subway Hourly Ridership, data.ny.gov (${monthYear(w.start)} to ${monthYear(last)})`;
 };
-const routeLabel =(region: string, id: string) => getRoutes(region).find((r) => r.id === id)?.label ?? id;
+const routeLabel = (region: string, id: string) => getRoutes(region).find((r) => r.id === id)?.label ?? id;
 
 export const PROVIDERS: HintProvider[] = [
   {
