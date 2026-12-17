@@ -1,9 +1,11 @@
 import "server-only";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { dailyAnswerId, regionToday } from "../daily";
 import { buildLadder } from "../ladder";
 import { distanceKm } from "../geo";
 import { complexById, getComplexes } from "../region";
 import { getFeatures } from "../region.server";
+import { duelRoundMultiplier } from "../scoring";
 import { advance, createDuel, DuelError, joinDuel, lockIn, type DuelState, type Seat } from "./engine";
 import { duelStore } from "./store";
 import type { ComplexSummary, HintPayload } from "../types";
@@ -30,9 +32,13 @@ const judge = (g: string, a: string) => {
   return Math.round(distanceKm(x.lat, x.lon, y.lat, y.lon) * 100) / 100;
 };
 
-/** 5 random stations from different boroughs where possible. TODO: difficulty mix (2 easy, 2 medium, 1 hard). */
+/**
+ * 5 random stations, at most 2 per borough where possible, never today's daily answer (doc 03 §2),
+ * so a duel can't spoil the daily. TODO: difficulty mix (2 easy, 2 medium, 1 hard).
+ */
 function pickStations(n: number) {
-  const all = [...getComplexes(REGION)];
+  const today = dailyAnswerId(REGION, regionToday(REGION));
+  const all = getComplexes(REGION).filter((c) => c.id !== today);
   const out: ComplexSummary[] = [];
   while (out.length < n && all.length) {
     const i = randomBytes(4).readUInt32BE(0) % all.length;
@@ -127,7 +133,7 @@ export function view(s: DuelState, seat: Seat | null) {
           stage: r.stage,
           steps: r.steps,
           isFinal: r.stage > r.steps,
-          multiplier: s.results.length + 1 >= 4 ? 1.5 : 1,
+          multiplier: duelRoundMultiplier(r.no),
           stageEndsAt: r.stageEndsAt,
           lockWindowEndsAt: r.lockWindowEndsAt,
           hints: ladder(r.answerId).slice(0, Math.min(r.stage, r.steps)),
