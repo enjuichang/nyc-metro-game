@@ -86,11 +86,15 @@ export function seatOf(s: DuelState, token: string | undefined): Seat | null {
   return s.players.find((p) => p.tokenHash === h)?.seat ?? null;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function load(id: string) {
+  if (!UUID.test(id)) throw new DuelError("not_found");
   return mutate(id, (s, now) => advance(s, now, judge, steps));
 }
 
 export async function lock(id: string, token: string | undefined, complexId: string) {
+  if (!UUID.test(id)) throw new DuelError("not_found");
   return mutate(id, (s, now) => {
     const seat = seatOf(s, token);
     if (seat == null) throw new DuelError("not_a_player");
@@ -132,7 +136,7 @@ export function view(s: DuelState, seat: Seat | null) {
           iSolved: seat != null && r.solvedAt[seat] != null,
           opponentSolved: opp != null && r.solvedAt[opp] != null,
           // My own guesses with feedback; only right/wrong for the opponent, never the station.
-          myGuesses: r.outcomes.flat().filter((o) => o.seat === seat).map((o) => ({ name: name(o.complexId), correct: o.correct, distanceKm: o.distanceKm, penalty: o.penalty })),
+          myGuesses: r.outcomes.flat().filter((o) => o.seat === seat).map((o) => ({ complexId: o.complexId, name: name(o.complexId), correct: o.correct, distanceKm: o.distanceKm, penalty: o.penalty })),
           opponentWrong: r.outcomes.flat().filter((o) => o.seat === opp && !o.correct).length,
         }
       : null,

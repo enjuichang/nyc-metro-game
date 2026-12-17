@@ -83,4 +83,10 @@ describe("duel engine (doc 03)", () => {
     const s = lockIn(started(), 0, "s3", T0 + 1000, judge, steps);
     expect(() => lockIn(s, 0, "s4", T0 + 2000, judge, steps)).toThrow("already_locked");
   });
+
+  it("rejects guessing the same wrong station twice in a round", () => {
+    let s = lockIn(started(), 0, "s3", T0 + 1000, judge, steps);
+    s = advance(s, T0 + 16_000, judge, steps);
+    expect(() => lockIn(s, 0, "s3", T0 + 17_000, judge, steps)).toThrow("already_guessed");
+  });
 });

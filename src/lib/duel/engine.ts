@@ -115,6 +115,7 @@ export function lockIn(s: DuelState, seat: Seat, complexId: string, now: number,
   if (s.status !== "playing" || !r) throw new DuelError("not_playing");
   if (r.solvedAt[seat] != null) throw new DuelError("already_solved");
   if (r.locks[seat]) throw new DuelError("already_locked");
+  if (r.outcomes.flat().some((o) => o.seat === seat && o.complexId === complexId)) throw new DuelError("already_guessed");
   const locks = { ...r.locks, [seat]: complexId };
   const isFinal = r.stage > r.steps;
   // First lock-in opens the window for the other player: min(lockSec, time left in the stage).

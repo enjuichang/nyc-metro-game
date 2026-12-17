@@ -15,7 +15,7 @@ const GuessMap = dynamic(() => import("./GuessMap").then((m) => m.GuessMap), {
   loading: () => <div className="h-full min-h-72 w-full animate-pulse rounded-[12px] bg-line" />,
 });
 
-const ERR: Record<string, string> = { already_locked: "You already locked in this stage.", already_solved: "You already solved this round.", not_playing: "The stage just ended.", not_a_player: "You're watching this match." };
+const ERR: Record<string, string> = { already_guessed: "You already tried that station this round.", already_locked: "You already locked in this stage.", already_solved: "You already solved this round.", not_playing: "The stage just ended.", not_a_player: "You're watching this match." };
 
 /** Polls the server once a second. The server owns every timer; we only draw countdowns from its clock. */
 export function DuelMatch({ id }: { id: string }) {
@@ -28,19 +28,23 @@ export function DuelMatch({ id }: { id: string }) {
   const offset = useRef(0);
   const [copied, setCopied] = useState(false);
 
-  const apply = useCallback((json: DuelView) => {
-    offset.current = json.serverNow - Date.now();
+  const apply = useCallback((json: DuelView, sentAt?: number) => {
+    const recv = Date.now();
+    // The server stamped serverNow roughly halfway through the round trip.
+    offset.current = json.serverNow - (sentAt != null ? (sentAt + recv) / 2 : recv);
     setV(json);
   }, []);
+  const finished = v?.status === "finished";
 
   useEffect(() => {
     let stop = false;
     const tick = async () => {
       try {
+        const sentAt = Date.now();
         const res = await fetch(`/api/v1/duels/${id}`, { cache: "no-store" });
         const json = await res.json();
         if (!stop) {
-          if (res.ok) apply(json);
+          if (res.ok) { apply(json, sentAt); setErr(null); }
           else setErr(json.error === "not_found" ? "This match doesn't exist." : "Connection problem. Retrying…");
         }
       } catch {
@@ -48,16 +52,18 @@ export function DuelMatch({ id }: { id: string }) {
       }
     };
     queueMicrotask(tick);
-    const poll = setInterval(tick, 1000);
+    // Nothing changes after the match ends, so stop polling then.
+    const poll = finished ? undefined : setInterval(tick, 1000);
     const clock = setInterval(() => setNow(Date.now() + offset.current), 200);
     return () => { stop = true; clearInterval(poll); clearInterval(clock); };
-  }, [id, apply]);
+  }, [id, apply, finished]);
 
   const lockInGuess = async () => {
     if (!selected) return;
+    const sentAt = Date.now();
     const res = await fetch(`/api/v1/duels/${id}/lock`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ complexId: selected.id }) });
     const json = await res.json();
-    if (res.ok) { apply(json); setSelected(null); setErr(null); } else setErr(ERR[json.error] ?? "Couldn't lock in.");
+    if (res.ok) { apply(json, sentAt); setSelected(null); setErr(null); } else setErr(ERR[json.error] ?? "Couldn't lock in.");
   };
 
   useEffect(() => {
@@ -132,7 +138,7 @@ export function DuelMatch({ id }: { id: string }) {
               <p className="rounded-[12px] bg-card p-4 font-bold">Locked in. Waiting for the stage to close…</p>
             ) : (
               <>
-                <StationSearch complexes={complexes} onPick={setSelected} exclude={[]} />
+                <StationSearch complexes={complexes} onPick={setSelected} exclude={v.round.myGuesses.map((g) => g.complexId)} />
                 {selected && (
                   <div className="flex items-center justify-between gap-3 rounded-[12px] border-2 border-stop bg-card p-3">
                     <div>
