@@ -10,7 +10,15 @@ export function generateStaticParams() {
   return Object.keys(REGIONS).map((region) => ({ region }));
 }
 
-export default async function LeaderboardPage({ params }: PageProps<"/leaderboard/[region]">) {
+export default function LeaderboardPage({ params }: PageProps<"/leaderboard/[region]">) {
+  return (
+    <Suspense fallback={<div className="mx-auto max-w-2xl px-4 py-10 text-muted">Loading…</div>}>
+      <Leaderboard params={params} />
+    </Suspense>
+  );
+}
+
+async function Leaderboard({ params }: { params: PageProps<"/leaderboard/[region]">["params"] }) {
   const { region } = await params;
   const cfg = getRegion(region);
   if (!cfg) notFound();

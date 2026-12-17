@@ -1,4 +1,5 @@
 import "server-only";
+import { gameSecret as SECRET } from "./secret";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 /**
@@ -17,7 +18,6 @@ export type AttemptState = {
   e?: number; // finished at (ms)
 };
 
-const SECRET = () => process.env.GAME_SECRET || "dev-secret-change-me";
 const b64 = (b: Buffer) => b.toString("base64url");
 
 export function sign(state: AttemptState) {
