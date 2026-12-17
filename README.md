@@ -20,6 +20,15 @@ The daily game works with no database: guest attempts are kept in a signed, http
 4. Authentication → URL configuration: add `http://localhost:3000/auth/callback` and your production `/auth/callback` URL.
 5. Put the project URL, publishable key and secret key in `.env.local` (see `.env.example`).
 
+## Duels
+
+`/duel` creates a match and gives a 6-letter code; the other player joins with it. The server runs every timer
+(`src/lib/duel/engine.ts`, a pure state machine with tests). Deadlines fire lazily on the next request, and both
+clients poll once a second, so no background worker is needed. Without Supabase, matches live in the dev server's
+memory; with Supabase they are stored in `duel_match` (run the second migration).
+
+Set `DUEL_STAGE_SEC=3` in `.env.local` to shorten stages while testing.
+
 ## Layout
 
 | Path | What |
