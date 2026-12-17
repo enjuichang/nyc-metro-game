@@ -1,10 +1,10 @@
 import "server-only";
+import { gameSecret as SECRET } from "./secret";
 import { createHmac } from "node:crypto";
 import { getComplexes, getRegion } from "./region";
 import { getFeatures } from "./region.server";
 import { buildLadder } from "./ladder";
 
-const SECRET = () => process.env.GAME_SECRET || "dev-secret-change-me";
 
 /** Today's date (YYYY-MM-DD) in the region's time zone (doc 02 §1). */
 export function regionToday(region: string, now = new Date()) {
