@@ -40,6 +40,14 @@ curl -L -o .cache/NTA.geo.json https://raw.githubusercontent.com/nycehs/NYC_geog
 pip install shapely && npm run build:data && node scripts/make-seed.mjs
 ```
 
+Census, election and ridership hints come from a second step that adds to `features.json` (run it after `build:data`, which rewrites that file). No API keys are needed. The ridership query is aggregated on data.ny.gov's side and takes several minutes.
+
+```bash
+pip install shapely pyproj pyshp
+npm run fetch:enrich   # ACS 5-year tables, 2020 tracts, MTA ridership, NYC BOE 2024 results, ED boundaries -> .cache/
+npm run build:enrich   # writes census, election_2024 and ridership into features.json, plus enrich_meta.json
+```
+
 ## Tests
 
 `npm test`
