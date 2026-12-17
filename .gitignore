@@ -42,3 +42,6 @@ yarn-error.log*
 next-env.d.ts
 /public/maplibre
 /.cache
+
+# python
+__pycache__/
