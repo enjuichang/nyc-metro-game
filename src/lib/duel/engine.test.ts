@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { advance, createDuel, joinDuel, lockIn, type DuelState } from "./engine";
+import { advance, createDuel, joinDuel, lockIn, touch, type DuelSettings, type DuelState } from "./engine";
 
 const steps = () => 8;
 // Fake geography: ids are "s<km>", distance is the difference of the numbers.
 const judge = (g: string, a: string) => Math.abs(Number(g.slice(1)) - Number(a.slice(1)));
 const T0 = 1_000_000;
 
-function started(): DuelState {
-  const d = createDuel({ id: "m", code: "ABC123", stations: ["s0", "s10", "s20", "s30", "s40"], host: { name: "A", tokenHash: "a" }, now: T0 });
+// Most tests skip the clock-heavy disconnect rule; the reconnect tests turn it back on.
+function started(settings: Partial<DuelSettings> = { graceSec: 1e9 }): DuelState {
+  const d = createDuel({ id: "m", code: "ABC123", stations: ["s0", "s10", "s20", "s30", "s40"], host: { name: "A", tokenHash: "a" }, now: T0, settings });
   return joinDuel(d, { name: "B", tokenHash: "b" }, T0, steps);
 }
 
@@ -88,5 +89,35 @@ describe("duel engine (doc 03)", () => {
     let s = lockIn(started(), 0, "s3", T0 + 1000, judge, steps);
     s = advance(s, T0 + 16_000, judge, steps);
     expect(() => lockIn(s, 0, "s3", T0 + 17_000, judge, steps)).toThrow("already_guessed");
+  });
+
+  it("forfeits the round of a player gone longer than 30 s, and the match on the 2nd time", () => {
+    let s = started({});
+    // A keeps polling, B vanishes.
+    for (let t = T0 + 3000; t <= T0 + 31_000; t += 3000) s = touch(advance(s, t, judge, steps), 0, t);
+    s = advance(s, T0 + 31_000, judge, steps);
+    expect(s.round?.forfeited[1]).toBe(true);
+    expect(s.disconnects[1]).toBe(1);
+    // A solves: the round ends at once because B is out of it.
+    s = lockIn(s, 0, s.round!.answerId, T0 + 32_000, judge, steps);
+    expect(s.status).toBe("reveal");
+    expect(s.results[0].perSeat[1].forfeited).toBe(true);
+    expect(s.results[0].perSeat[1].deduction).toBe(1500);
+    // Next round B is still gone: second disconnect ends the match.
+    s = touch(s, 0, s.revealEndsAt!);
+    s = advance(s, s.revealEndsAt!, judge, steps);
+    s = advance(s, s.revealEndsAt ?? s.round!.stageEndsAt - 30_000 + 31_000, judge, steps);
+    expect(s.status).toBe("finished");
+    expect(s.endedBy).toBe("forfeit");
+    expect(s.winner).toBe(0);
+  });
+
+  it("a player who comes back within the grace period keeps playing", () => {
+    let s = started({});
+    s = touch(s, 1, T0 + 25_000);
+    s = touch(s, 0, T0 + 25_000);
+    s = advance(s, T0 + 40_000, judge, steps);
+    expect(s.round?.forfeited[1]).toBeUndefined();
+    expect(s.disconnects).toEqual({ 0: 0, 1: 0 });
   });
 });

@@ -2,20 +2,17 @@ import "server-only";
 import type { AttemptState } from "../attempt";
 import { SCORING_VERSION } from "../scoring";
 import type { DailyView } from "../types";
-import { adminClient, userClient } from "./server";
+import { adminClient } from "./server";
 
-/** Persist a finished daily attempt for signed-in players. Guests stay cookie-only for now. */
-export async function recordFinishedAttempt(state: AttemptState, v: DailyView) {
+/** Persist a finished daily attempt for a signed-in player whose state was kept server-side. */
+export async function recordFinishedAttempt(userId: string, state: AttemptState, v: DailyView) {
   const admin = adminClient();
-  const sb = await userClient();
-  if (!admin || !sb || !v.result) return;
-  const { data } = await sb.auth.getUser();
-  if (!data.user) return;
+  if (!admin || !v.result) return;
   const final = v.guesses[v.guesses.length - 1];
   const { error } = await admin.from("daily_attempt").insert({
     region_id: state.r,
     puzzle_date: state.d,
-    user_id: data.user.id,
+    user_id: userId,
     started_at: new Date(state.s).toISOString(),
     finished_at: new Date(state.e ?? Date.now()).toISOString(),
     hints_revealed: v.result.hintsUsed,

@@ -5,11 +5,13 @@
  */
 import { DUEL, duelRoundMultiplier, duelSolveCost, duelUnsolvedDeduction, duelWrongPenalty } from "../scoring";
 
-export type DuelSettings = { rounds: number; stageSec: number; lockSec: number; revealSec: number; finalSec: number };
-export const DEFAULT_SETTINGS: DuelSettings = { rounds: 5, stageSec: 30, lockSec: 15, revealSec: 8, finalSec: 15 };
+export type DuelSettings = { rounds: number; stageSec: number; lockSec: number; revealSec: number; finalSec: number; graceSec: number; maxDisconnects: number };
+export const DEFAULT_SETTINGS: DuelSettings = { rounds: 5, stageSec: 30, lockSec: 15, revealSec: 8, finalSec: 15, graceSec: 30, maxDisconnects: 2 };
+/** How stale lastSeen may get before we bother writing a fresher one (keeps polling from writing every second). */
+export const SEEN_WRITE_MS = 3000;
 
 export type Seat = 0 | 1;
-export type DuelPlayer = { seat: Seat; name: string; tokenHash: string; points: number };
+export type DuelPlayer = { seat: Seat; name: string; tokenHash: string; points: number; userId?: string | null };
 
 export type StageOutcome = { seat: Seat; complexId: string; correct: boolean; distanceKm: number; penalty: number };
 
@@ -22,6 +24,7 @@ export type RoundState = {
   lockWindowEndsAt: number | null;
   locks: Partial<Record<Seat, string>>;
   solvedAt: Partial<Record<Seat, number>>; // stage solved
+  forfeited: Partial<Record<Seat, boolean>>; // gone longer than the grace period this round
   lastDistanceKm: Partial<Record<Seat, number>>;
   penalties: Record<Seat, number>;
   outcomes: StageOutcome[][]; // per evaluated stage
@@ -31,7 +34,7 @@ export type RoundResult = {
   no: number;
   answerId: string;
   multiplier: number;
-  perSeat: { seat: Seat; solvedAt: number | null; wrongPenalty: number; solveOrMissCost: number; deduction: number; guesses: string[] }[];
+  perSeat: { seat: Seat; solvedAt: number | null; forfeited: boolean; wrongPenalty: number; solveOrMissCost: number; deduction: number; guesses: string[] }[];
 };
 
 export type DuelState = {
@@ -46,6 +49,12 @@ export type DuelState = {
   revealEndsAt: number | null;
   results: RoundResult[];
   winner: Seat | null; // null with status finished = tie
+  endedBy: "rounds" | "knockout" | "forfeit" | null;
+  mode: "friend" | "quick";
+  /** Set once ratings were applied (rated quick matches only). */
+  ratings?: { seat: Seat; before: number; after: number }[];
+  lastSeen: Record<Seat, number>;
+  disconnects: Record<Seat, number>;
   version: number;
 };
 
@@ -62,26 +71,30 @@ export class DuelError extends Error {
 
 const SEATS: Seat[] = [0, 1];
 
-export function createDuel(opts: { id: string; code: string; stations: string[]; host: { name: string; tokenHash: string }; now: number; settings?: Partial<DuelSettings> }): DuelState {
+export function createDuel(opts: { id: string; code: string; stations: string[]; host: { name: string; tokenHash: string; userId?: string | null }; now: number; settings?: Partial<DuelSettings>; mode?: "friend" | "quick" }): DuelState {
   return {
     id: opts.id,
     code: opts.code,
     status: "waiting",
     settings: { ...DEFAULT_SETTINGS, ...opts.settings },
     createdAt: opts.now,
-    players: [{ seat: 0, name: opts.host.name, tokenHash: opts.host.tokenHash, points: DUEL.startPoints }],
+    players: [{ seat: 0, name: opts.host.name, tokenHash: opts.host.tokenHash, userId: opts.host.userId ?? null, points: DUEL.startPoints }],
     stations: opts.stations,
     round: null,
     revealEndsAt: null,
     results: [],
     winner: null,
+    endedBy: null,
+    mode: opts.mode ?? "friend",
+    lastSeen: { 0: opts.now, 1: opts.now },
+    disconnects: { 0: 0, 1: 0 },
     version: 0,
   };
 }
 
-export function joinDuel(s: DuelState, p: { name: string; tokenHash: string }, now: number, steps: Steps): DuelState {
+export function joinDuel(s: DuelState, p: { name: string; tokenHash: string; userId?: string | null }, now: number, steps: Steps): DuelState {
   if (s.status !== "waiting" || s.players.length >= 2) throw new DuelError("match_full");
-  const next = { ...s, players: [...s.players, { seat: 1 as Seat, name: p.name, tokenHash: p.tokenHash, points: DUEL.startPoints }] };
+  const next = { ...s, lastSeen: { 0: now, 1: now }, players: [...s.players, { seat: 1 as Seat, name: p.name, tokenHash: p.tokenHash, userId: p.userId ?? null, points: DUEL.startPoints }] };
   return startRound(next, 1, now, steps);
 }
 
@@ -100,6 +113,7 @@ function startRound(s: DuelState, no: number, now: number, steps: Steps): DuelSt
       lockWindowEndsAt: null,
       locks: {},
       solvedAt: {},
+      forfeited: {},
       lastDistanceKm: {},
       penalties: { 0: 0, 1: 0 },
       outcomes: [],
@@ -107,13 +121,21 @@ function startRound(s: DuelState, no: number, now: number, steps: Steps): DuelSt
   };
 }
 
-const unsolved = (r: RoundState) => SEATS.filter((x) => r.solvedAt[x] == null);
+/** Players still guessing this round: not solved and not forfeited. */
+const unsolved = (r: RoundState) => SEATS.filter((x) => r.solvedAt[x] == null && !r.forfeited[x]);
+
+/** Record that a player is connected. Returns the same object when nothing needs writing. */
+export function touch(s: DuelState, seat: Seat, now: number): DuelState {
+  if (now - s.lastSeen[seat] < SEEN_WRITE_MS) return s;
+  return { ...s, lastSeen: { ...s.lastSeen, [seat]: now } };
+}
 
 export function lockIn(s: DuelState, seat: Seat, complexId: string, now: number, judge: Judge, steps: Steps): DuelState {
   s = advance(s, now, judge, steps);
   const r = s.round;
   if (s.status !== "playing" || !r) throw new DuelError("not_playing");
   if (r.solvedAt[seat] != null) throw new DuelError("already_solved");
+  if (r.forfeited[seat]) throw new DuelError("forfeited");
   if (r.locks[seat]) throw new DuelError("already_locked");
   if (r.outcomes.flat().some((o) => o.seat === seat && o.complexId === complexId)) throw new DuelError("already_guessed");
   const locks = { ...r.locks, [seat]: complexId };
@@ -135,6 +157,12 @@ export function advance(s: DuelState, now: number, judge: Judge, steps: Steps): 
     }
     if (s.status !== "playing" || !s.round) return s;
     const r = s.round;
+    // Disconnects (doc 03 §4.5): past the grace period a player forfeits the round; the 2nd time, the match.
+    const gone = unsolved(r).find((x) => now - s.lastSeen[x] > s.settings.graceSec * 1000);
+    if (gone != null) {
+      s = forfeitRound(s, gone, now, judge);
+      continue;
+    }
     if (r.lockWindowEndsAt != null && now >= r.lockWindowEndsAt) {
       s = evaluate(s, r.lockWindowEndsAt, judge);
       continue;
@@ -147,6 +175,22 @@ export function advance(s: DuelState, now: number, judge: Judge, steps: Steps): 
     return s;
   }
   return s;
+}
+
+function forfeitRound(s: DuelState, seat: Seat, now: number, judge: Judge): DuelState {
+  const disconnects = { ...s.disconnects, [seat]: s.disconnects[seat] + 1 };
+  if (disconnects[seat] >= s.settings.maxDisconnects) {
+    return { ...s, disconnects, status: "finished", revealEndsAt: null, winner: (1 - seat) as Seat, endedBy: "forfeit" };
+  }
+  const r = s.round!;
+  const locks = { ...r.locks };
+  delete locks[seat];
+  let next: DuelState = { ...s, disconnects, round: { ...r, locks, forfeited: { ...r.forfeited, [seat]: true } } };
+  const left = unsolved(next.round!);
+  // If the other player already locked in, or nobody is left guessing, settle now.
+  if (left.length === 0) return endRound(next, now);
+  if (left.every((x) => next.round!.locks[x])) next = evaluate(next, now, judge);
+  return next;
 }
 
 function nextStage(s: DuelState, at: number): DuelState {
@@ -179,7 +223,7 @@ function evaluate(s: DuelState, at: number, judge: Judge): DuelState {
   }
   const round: RoundState = { ...r, solvedAt, lastDistanceKm, penalties, locks: {}, lockWindowEndsAt: null, outcomes: [...r.outcomes, outcomes] };
   const next = { ...s, round };
-  if (SEATS.every((x) => solvedAt[x] != null) || r.stage > r.steps) return endRound(next, at);
+  if (unsolved(round).length === 0 || r.stage > r.steps) return endRound(next, at);
   // Any wrong guess, or no lock at all, shows everyone the next hint.
   return nextStage(next, at);
 }
@@ -193,13 +237,13 @@ function endRound(s: DuelState, at: number): DuelState {
     const wrongPenalty = r.penalties[seat];
     const deduction = Math.round((solveOrMissCost + wrongPenalty) * mult);
     const guesses = r.outcomes.flat().filter((o) => o.seat === seat).map((o) => o.complexId);
-    return { seat, solvedAt: solved ?? null, wrongPenalty, solveOrMissCost, deduction, guesses };
+    return { seat, solvedAt: solved ?? null, forfeited: !!r.forfeited[seat], wrongPenalty, solveOrMissCost, deduction, guesses };
   });
   const players = s.players.map((p) => ({ ...p, points: Math.max(0, p.points - perSeat[p.seat].deduction) }));
   const results = [...s.results, { no: r.no, answerId: r.answerId, multiplier: mult, perSeat }];
   const knockout = players.some((p) => p.points <= 0);
   if (knockout || r.no >= s.settings.rounds) {
-    return { ...s, players, results, status: "finished", revealEndsAt: null, winner: pickWinner(players, results) };
+    return { ...s, players, results, status: "finished", revealEndsAt: null, winner: pickWinner(players, results), endedBy: knockout ? "knockout" : "rounds" };
   }
   return { ...s, players, results, status: "reveal", revealEndsAt: at + s.settings.revealSec * 1000 };
 }
