@@ -1,6 +1,6 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const ERR: Record<string, string> = { not_found: "No match with that code.", match_full: "That match already has two players.", bad_request: "Check the code and your name." };
 
@@ -11,12 +11,48 @@ export function DuelLobby() {
   const [code, setCode] = useState((params.get("code") ?? "").toUpperCase().slice(0, 6));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [ticket, setTicket] = useState<string | null>(null);
+  const [waited, setWaited] = useState(0);
+
+  // While queued for a quick match, poll the ticket once a second (it also keeps the ticket alive).
+  useEffect(() => {
+    if (!ticket) return;
+    let stop = false;
+    const t0 = Date.now();
+    const poll = setInterval(async () => {
+      setWaited(Math.floor((Date.now() - t0) / 1000));
+      const res = await fetch(`/api/v1/matchmaking/${ticket}`, { cache: "no-store" });
+      const json = await res.json().catch(() => ({}));
+      if (stop) return;
+      if (json.matchId) router.push(`/duel/${json.matchId}`);
+      else if (!res.ok) { setTicket(null); setError("The queue lost your spot. Try again."); }
+    }, 1000);
+    const leave = () => navigator.sendBeacon?.(`/api/v1/matchmaking/${ticket}`);
+    window.addEventListener("pagehide", leave);
+    return () => { stop = true; clearInterval(poll); window.removeEventListener("pagehide", leave); };
+  }, [ticket, router]);
+
+  const quick = async () => {
+    setBusy(true);
+    setError(null);
+    const res = await fetch("/api/v1/matchmaking", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name }) });
+    const json = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) { setError("Couldn't join the queue."); return; }
+    if (json.matchId) router.push(`/duel/${json.matchId}`);
+    else { setWaited(0); setTicket(json.ticket); }
+  };
+
+  const cancel = async () => {
+    if (ticket) await fetch(`/api/v1/matchmaking/${ticket}`, { method: "DELETE" });
+    setTicket(null);
+  };
 
   const go = async (path: string, body: object) => {
     setBusy(true);
     setError(null);
     const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    const json = await res.json();
+    const json = await res.json().catch(() => ({}));
     if (!res.ok) { setError(ERR[json.error] ?? "Something went wrong."); setBusy(false); return; }
     router.push(`/duel/${json.id}`);
   };
@@ -40,8 +76,21 @@ export function DuelLobby() {
           <button disabled={busy || code.length < 6} className="mt-3 w-full rounded-full bg-accent px-4 py-2 font-bold text-white disabled:opacity-50">Join</button>
         </form>
       </div>
+      <div className="mt-4 rounded-[12px] border-t-4 border-ink bg-card p-5 shadow-sm">
+        <div className="font-bold">Quick match</div>
+        {ticket ? (
+          <div className="mt-2 flex items-center justify-between gap-3 text-sm">
+            <span aria-live="polite">Looking for an opponent… {waited}s</span>
+            <button onClick={cancel} className="rounded-full border border-line px-4 py-1.5 font-bold">Cancel</button>
+          </div>
+        ) : (
+          <>
+            <p className="mt-1 text-sm text-muted">Play the next person who&apos;s looking.</p>
+            <button disabled={busy} onClick={quick} className="mt-3 w-full rounded-full bg-ink px-4 py-2 font-bold text-paper disabled:opacity-50">Find an opponent</button>
+          </>
+        )}
+      </div>
       {error && <p className="mt-4 text-sm text-stop">{error}</p>}
-      <p className="mt-8 text-xs text-muted">Quick match with strangers and ranked play come later.</p>
     </div>
   );
 }

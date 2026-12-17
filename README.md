@@ -22,12 +22,19 @@ The daily game works with no database: guest attempts are kept in a signed, http
 
 ## Duels
 
-`/duel` creates a match and gives a 6-letter code; the other player joins with it. The server runs every timer
-(`src/lib/duel/engine.ts`, a pure state machine with tests). Deadlines fire lazily on the next request, and both
-clients poll once a second, so no background worker is needed. Without Supabase, matches live in the dev server's
-memory; with Supabase they are stored in `duel_match` (run the second migration).
+`/duel` has three ways in: create a friend match (6-letter code), join with a code, or **quick match** with the next
+person looking. The server runs every timer (`src/lib/duel/engine.ts`, a pure state machine with tests). Deadlines
+fire lazily on the next request, and clients poll once a second, so no background worker is needed.
+
+- **Reconnects:** a player who stops polling for 30 s forfeits the round (treated as unsolved); the second time, the match.
+- **Ratings:** Glicko-2 (`src/lib/duel/glicko2.ts`). Quick matches between two signed-in players are rated; friend matches are not.
+- **Storage:** without Supabase, matches and the queue live in the dev server's memory. With Supabase they use
+  `duel_match`, `duel_queue` (+ `claim_duel_opponent()`) and `duel_rating`. Run every file in `supabase/migrations/`.
 
 Set `DUEL_STAGE_SEC=3` in `.env.local` to shorten stages while testing.
+
+Signed-in players' daily progress is stored server-side (`daily_session`), so clearing cookies can't restart a day.
+Guests keep theirs in a signed cookie and never appear on the leaderboard.
 
 ## Layout
 

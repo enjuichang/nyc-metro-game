@@ -6,11 +6,14 @@ import { distanceKm } from "../geo";
 import { complexById, getComplexes } from "../region";
 import { getFeatures } from "../region.server";
 import { duelRoundMultiplier } from "../scoring";
-import { advance, createDuel, DuelError, joinDuel, lockIn, type DuelState, type Seat } from "./engine";
+import { advance, createDuel, DuelError, joinDuel, lockIn, touch, type DuelState, type Seat } from "./engine";
+import { duelQueue } from "./queue";
+import { computeRatings, saveRatings } from "./ratings";
 import { duelStore } from "./store";
 import type { ComplexSummary, HintPayload } from "../types";
 
 const REGION = "nyc";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const hashToken = (t: string) => createHash("sha256").update(t).digest("hex");
 export const duelCookie = (id: string) => `ns_duel_${id}`;
 
@@ -68,22 +71,69 @@ async function mutate(id: string, fn: (s: DuelState, now: number) => DuelState):
   throw new DuelError("busy");
 }
 
-export async function create(name: string) {
+export async function create(name: string, userId: string | null = null) {
   const token = randomBytes(32).toString("base64url");
-  // DUEL_STAGE_SEC shortens stages for local testing only.
-  const fast = Number(process.env.DUEL_STAGE_SEC) || undefined;
-  const settings = fast ? { stageSec: fast, finalSec: fast, lockSec: Math.min(15, fast) } : undefined;
-  const s = createDuel({ id: randomUUID(), code: newCode(), stations: pickStations(5), host: { name: cleanName(name), tokenHash: hashToken(token) }, now: Date.now(), settings });
+  const settings = settingsFromEnv();
+  const s = createDuel({ id: randomUUID(), code: newCode(), stations: pickStations(5), host: { name: cleanName(name), tokenHash: hashToken(token), userId }, now: Date.now(), settings });
   await duelStore().insert(s);
   return { state: s, token };
 }
 
-export async function join(code: string, name: string) {
+export async function join(code: string, name: string, userId: string | null = null) {
   const found = await duelStore().byCode(code.toUpperCase().trim());
   if (!found) throw new DuelError("not_found");
   const token = randomBytes(32).toString("base64url");
-  const state = await mutate(found.id, (s, now) => joinDuel(s, { name: cleanName(name), tokenHash: hashToken(token) }, now, steps));
+  const state = await mutate(found.id, (s, now) => joinDuel(s, { name: cleanName(name), tokenHash: hashToken(token), userId }, now, steps));
   return { state, token };
+}
+
+// ---------- quick match (FIFO; rating-based pairing comes with ranked play) ----------
+export const ticketCookie = "ns_quick";
+
+function settingsFromEnv() {
+  // DUEL_STAGE_SEC shortens stages for local testing only.
+  const fast = Number(process.env.DUEL_STAGE_SEC) || undefined;
+  return fast ? { stageSec: fast, finalSec: fast, lockSec: Math.min(15, fast) } : undefined;
+}
+
+async function tryPair(ticket: string, me: { name: string; tokenHash: string; userId: string | null }) {
+  const matchId = randomUUID();
+  const other = await duelQueue().claim(ticket, matchId);
+  if (!other) return null;
+  // The opponent the queue handed us takes seat 0.
+  const now = Date.now();
+  let s = createDuel({ id: matchId, code: newCode(), stations: pickStations(5), host: { name: other.name, tokenHash: other.tokenHash, userId: other.userId }, now, settings: settingsFromEnv(), mode: "quick" });
+  s = joinDuel(s, me, now, steps);
+  await duelStore().insert(s);
+  return matchId;
+}
+
+export async function quickJoin(name: string, userId: string | null = null) {
+  const token = randomBytes(32).toString("base64url");
+  const me = { name: cleanName(name), tokenHash: hashToken(token), userId };
+  const ticket = randomUUID();
+  const now = Date.now();
+  await duelQueue().enqueue({ ticket, ...me, createdAt: now, lastSeen: now, matchId: null });
+  const matchId = await tryPair(ticket, me);
+  return { ticket, token, matchId };
+}
+
+/** Poll a ticket: keeps it alive and pairs it if someone is waiting. Needs the ticket's token. */
+export async function quickPoll(ticket: string, token: string | undefined) {
+  if (!UUID.test(ticket)) throw new DuelError("not_found");
+  const q = duelQueue();
+  const t = await q.get(ticket);
+  if (!t || !token || t.tokenHash !== hashToken(token)) throw new DuelError("not_found");
+  if (t.matchId) return { matchId: t.matchId };
+  await q.touch(ticket);
+  return { matchId: await tryPair(ticket, { name: t.name, tokenHash: t.tokenHash, userId: t.userId }) };
+}
+
+export async function quickCancel(ticket: string, token: string | undefined) {
+  if (!UUID.test(ticket)) return;
+  const q = duelQueue();
+  const t = await q.get(ticket);
+  if (t && token && t.tokenHash === hashToken(token)) await q.cancel(ticket);
 }
 
 export function seatOf(s: DuelState, token: string | undefined): Seat | null {
@@ -92,11 +142,33 @@ export function seatOf(s: DuelState, token: string | undefined): Seat | null {
   return s.players.find((p) => p.tokenHash === h)?.seat ?? null;
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export async function load(id: string) {
+/** Every poll marks the caller as connected (doc 03 §4.5), then fires any deadline that has passed. */
+export async function load(id: string, token: string | undefined) {
   if (!UUID.test(id)) throw new DuelError("not_found");
-  return mutate(id, (s, now) => advance(s, now, judge, steps));
+  const s = await mutate(id, (s, now) => {
+    const seat = seatOf(s, token);
+    return advance(seat == null ? s : touch(s, seat, now), now, judge, steps);
+  });
+  return settleRatings(s);
+}
+
+/**
+ * Apply Glicko-2 once per rated match. The compare-and-set on the match row decides which request
+ * records the result, and only that request writes the ratings.
+ */
+async function settleRatings(s: DuelState): Promise<DuelState> {
+  if (s.status !== "finished" || s.ratings) return s;
+  const r = await computeRatings(s, REGION);
+  if (!r) return s;
+  let mine = false;
+  const next = await mutate(s.id, (cur) => {
+    mine = false;
+    if (cur.ratings) return cur;
+    mine = true;
+    return { ...cur, ratings: r.deltas };
+  });
+  if (mine) await saveRatings(r.rows);
+  return next;
 }
 
 export async function lock(id: string, token: string | undefined, complexId: string) {
@@ -104,8 +176,8 @@ export async function lock(id: string, token: string | undefined, complexId: str
   return mutate(id, (s, now) => {
     const seat = seatOf(s, token);
     if (seat == null) throw new DuelError("not_a_player");
-    return lockIn(s, seat, complexId, now, judge, steps);
-  });
+    return lockIn(touch(s, seat, now), seat, complexId, now, judge, steps);
+  }).then(settleRatings);
 }
 
 // ---------- what each player may see ----------
@@ -126,6 +198,14 @@ export function view(s: DuelState, seat: Seat | null) {
     rounds: s.settings.rounds,
     players: s.players.map((p) => ({ seat: p.seat, name: p.name, points: p.points })),
     winner: s.winner,
+    endedBy: s.endedBy,
+    mode: s.mode,
+    ratings: s.ratings ?? null,
+    // When the opponent stops polling, show how long until they forfeit the round.
+    opponentAwayUntil:
+      s.status === "playing" && opp != null && Date.now() - s.lastSeen[opp] > 5000 && !(r?.forfeited[opp]) && r?.solvedAt[opp] == null
+        ? s.lastSeen[opp] + s.settings.graceSec * 1000
+        : null,
     revealEndsAt: s.revealEndsAt,
     round: roundOpen
       ? {
@@ -141,6 +221,8 @@ export function view(s: DuelState, seat: Seat | null) {
           opponentLocked: opp != null && !!r.locks[opp],
           iSolved: seat != null && r.solvedAt[seat] != null,
           opponentSolved: opp != null && r.solvedAt[opp] != null,
+          iForfeited: seat != null && !!r.forfeited[seat],
+          opponentForfeited: opp != null && !!r.forfeited[opp],
           // My own guesses with feedback; only right/wrong for the opponent, never the station.
           myGuesses: r.outcomes.flat().filter((o) => o.seat === seat).map((o) => ({ complexId: o.complexId, name: name(o.complexId), correct: o.correct, distanceKm: o.distanceKm, penalty: o.penalty })),
           opponentWrong: r.outcomes.flat().filter((o) => o.seat === opp && !o.correct).length,
