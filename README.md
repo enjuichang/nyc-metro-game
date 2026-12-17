@@ -40,6 +40,15 @@ curl -L -o .cache/NTA.geo.json https://raw.githubusercontent.com/nycehs/NYC_geog
 pip install shapely && npm run build:data && node scripts/make-seed.mjs
 ```
 
+## Duels
+
+`/duel` creates a match and gives a 6-letter code; the other player joins with it. The server runs every timer
+(`src/lib/duel/engine.ts`, a pure state machine with tests). Deadlines fire lazily on the next request, and both
+clients poll once a second, so no background worker is needed. Without Supabase, matches live in the dev server's
+memory; with Supabase they are stored in `duel_match` (run the second migration).
+
+Set `DUEL_STAGE_SEC=3` in `.env.local` to shorten stages while testing.
+
 ## Tests
 
 `npm test`
