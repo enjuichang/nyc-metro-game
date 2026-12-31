@@ -1,4 +1,5 @@
 import type { HintCategory, HintPayload } from "@/lib/types";
+import { GoogleImage } from "./GoogleImagery";
 import { LineMarkers } from "./LineMarker";
 
 const CATEGORY: Record<HintCategory, { label: string; color: string }> = {
@@ -70,6 +71,8 @@ function HintBody({ hint }: { hint: HintPayload }) {
           {r.caption && <p className="text-sm">{r.caption}</p>}
         </div>
       );
+    case "google_image":
+      return <GoogleImage src={r.src} alt={r.alt} width={r.width} height={r.height} />;
     case "text":
       return <p>{r.body}</p>;
   }

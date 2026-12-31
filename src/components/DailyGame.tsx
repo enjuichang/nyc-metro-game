@@ -3,6 +3,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getComplexes } from "@/lib/region";
 import type { ComplexSummary, DailyView, GuessFeedback } from "@/lib/types";
+import { MapSlot, PanelProvider, usePanel } from "./GoogleImagery";
 import { HintCard } from "./HintCard";
 import { LineMarkers } from "./LineMarker";
 import { StationSearch } from "./StationSearch";
@@ -57,6 +58,9 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
     setSelected(null);
   }, [call, selected]);
 
+  const step = view?.hints.length ?? 0;
+  const panel = usePanel(view?.hints ?? [], view?.hints[step - 1] ?? null, step);
+
   const canReveal = !!view && !view.finished && view.hints.length < view.totalSteps;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -109,6 +113,7 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
       {view.finished && view.result ? (
         <Result view={view} complexes={complexes} center={center} pins={pins} />
       ) : (
+        <PanelProvider value={panel}>
         <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[1fr_minmax(0,28rem)]">
           <section className="space-y-4" aria-live="polite">
             {current && <HintCard key={k} hint={current} step={k} />}
@@ -148,12 +153,17 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
             </div>
             {error && <p className="text-sm text-stop">{error}</p>}
             {view.guesses.length > 0 && <Departures guesses={view.guesses} />}
-            <button className="text-sm font-bold text-accent lg:hidden" onClick={() => setShowMap((s) => !s)}>{showMap ? "Hide map" : "Pick on the map"}</button>
-            <div className={`${showMap ? "block" : "hidden"} h-80 lg:block lg:h-[26rem]`}>
-              <GuessMap complexes={complexes} center={center} pins={pins} onPick={setSelected} />
+            <button className="text-sm font-bold text-accent lg:hidden" onClick={() => { if (!showMap) panel.show("map"); setShowMap(!showMap); }}>{showMap ? "Hide map" : "Pick on the map"}</button>
+            <div className={`${showMap ? "block" : "hidden"} lg:block`}>
+              <MapSlot>
+                <div className="h-80 lg:h-[26rem]">
+                  <GuessMap complexes={complexes} center={center} pins={pins} onPick={setSelected} />
+                </div>
+              </MapSlot>
             </div>
           </section>
         </div>
+        </PanelProvider>
       )}
     </div>
   );
@@ -183,6 +193,7 @@ function Result({ view, complexes, center, pins }: { view: DailyView; complexes:
   const r = view.result!;
   const [shown, setShown] = useState(0);
   const [copied, setCopied] = useState(false);
+  const panel = usePanel(r.ladder, null, "result");
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const t0 = performance.now();
@@ -206,6 +217,7 @@ function Result({ view, complexes, center, pins }: { view: DailyView; complexes:
   };
 
   return (
+    <PanelProvider value={panel}>
     <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[1fr_minmax(0,28rem)]">
       <section className="space-y-4">
         <div className={`rounded-[12px] bg-card p-6 shadow-sm ${r.solved ? "pulse-go" : ""}`}>
@@ -231,9 +243,14 @@ function Result({ view, complexes, center, pins }: { view: DailyView; complexes:
           ))}
         </div>
       </section>
-      <section className="h-96 lg:sticky lg:top-4 lg:h-[32rem] lg:self-start">
-        <GuessMap complexes={complexes} center={center} pins={pins} interactive={false} fitPins />
+      <section className="lg:sticky lg:top-4 lg:self-start">
+        <MapSlot>
+          <div className="h-96 lg:h-[32rem]">
+            <GuessMap complexes={complexes} center={center} pins={pins} interactive={false} fitPins />
+          </div>
+        </MapSlot>
       </section>
     </div>
+    </PanelProvider>
   );
 }

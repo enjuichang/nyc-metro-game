@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DuelView } from "@/lib/duel/service";
 import { getComplexes, getRegion } from "@/lib/region";
 import type { ComplexSummary } from "@/lib/types";
+import { MapSlot, PanelProvider, usePanel } from "./GoogleImagery";
 import { HintCard } from "./HintCard";
 import { LineMarkers } from "./LineMarker";
 import { StationSearch } from "./StationSearch";
@@ -35,6 +36,8 @@ export function DuelMatch({ id }: { id: string }) {
     setV(json);
   }, []);
   const finished = v?.status === "finished";
+  const roundHints = v?.round?.hints ?? [];
+  const panel = usePanel(roundHints, roundHints[roundHints.length - 1] ?? null, `${v?.round?.no}:${roundHints.length}`);
 
   useEffect(() => {
     let stop = false;
@@ -109,6 +112,7 @@ export function DuelMatch({ id }: { id: string }) {
       )}
 
       {v.status === "playing" && v.round && (
+        <PanelProvider value={panel}>
         <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[1fr_minmax(0,28rem)]">
           <section className="space-y-4">
             <div className="flex items-center justify-between">
@@ -174,12 +178,15 @@ export function DuelMatch({ id }: { id: string }) {
               </ol>
             )}
             {v.mySeat != null && !v.round.iLocked && !v.round.iSolved && (
-              <div className="h-72 lg:h-[24rem]">
-                <GuessMap complexes={complexes} center={center} pins={selected ? [{ id: selected.id, kind: "selected" }] : []} onPick={setSelected} />
-              </div>
+              <MapSlot>
+                <div className="h-72 lg:h-[24rem]">
+                  <GuessMap complexes={complexes} center={center} pins={selected ? [{ id: selected.id, kind: "selected" }] : []} onPick={setSelected} />
+                </div>
+              </MapSlot>
             )}
           </section>
         </div>
+        </PanelProvider>
       )}
 
       {v.status === "finished" && !v.lastRound && (
@@ -229,6 +236,7 @@ function Ring({ seconds, total }: { seconds: number; total: number }) {
 
 function Reveal({ v, complexes, center, nextIn }: { v: DuelView; complexes: ComplexSummary[]; center: [number, number]; nextIn: number }) {
   const lr = v.lastRound!;
+  const panel = usePanel(lr.ladder, null, lr.no);
   const pins: MapPin[] = [
     ...lr.perSeat.flatMap((p) => p.guesses.filter((g) => g.id !== lr.answer?.id).map((g) => ({ id: g.id, kind: "wrong" as const }))),
     ...(lr.answer ? [{ id: lr.answer.id, kind: "answer" as const }] : []),
@@ -238,6 +246,7 @@ function Reveal({ v, complexes, center, nextIn }: { v: DuelView; complexes: Comp
   const winnerText = v.winner == null ? "It's a tie" : v.winner === v.mySeat ? "You win!" : `${nameOf(v.winner)} wins`;
   const forfeitText = v.endedBy === "forfeit" ? (v.winner === v.mySeat ? "Your opponent left the match." : "You were disconnected too many times.") : null;
   return (
+    <PanelProvider value={panel}>
     <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[1fr_minmax(0,28rem)]">
       <section className="space-y-4">
         {finished && (
@@ -286,9 +295,14 @@ function Reveal({ v, complexes, center, nextIn }: { v: DuelView; complexes: Comp
           <div className="mt-3 space-y-3">{lr.ladder.map((h, i) => <HintCard key={h.typeId} hint={h} step={i + 1} showExplain compact />)}</div>
         </details>
       </section>
-      <section className="h-80 lg:sticky lg:top-4 lg:h-[28rem] lg:self-start">
-        <GuessMap key={lr.no} complexes={complexes} center={center} pins={pins} interactive={false} fitPins />
+      <section className="lg:sticky lg:top-4 lg:self-start">
+        <MapSlot>
+          <div className="h-80 lg:h-[28rem]">
+            <GuessMap key={lr.no} complexes={complexes} center={center} pins={pins} interactive={false} fitPins />
+          </div>
+        </MapSlot>
       </section>
     </div>
+    </PanelProvider>
   );
 }

@@ -20,6 +20,18 @@ The daily game works with no database: guest attempts are kept in a signed, http
 4. Authentication → URL configuration: add `http://localhost:3000/auth/callback` and your production `/auth/callback` URL.
 5. Put the project URL, publishable key and secret key in `.env.local` (see `.env.example`).
 
+## Street View and satellite images
+
+Both are optional: without `GOOGLE_MAPS_API_KEY` the ladder uses the other hints.
+
+1. In a Google Cloud project with billing on, enable **Street View Static API** and **Maps Static API**.
+2. Create an API key, restrict it to those two APIs, and put it in `GOOGLE_MAPS_API_KEY`. It stays on the server.
+3. Under APIs & Services → Quotas, set each API's daily request limit to 300, so a month stays under the 10,000 free images per API.
+
+Rules from Google's terms that the code follows (`src/lib/imagery.ts`, `src/components/GoogleImagery.tsx`):
+images are fetched when a hint opens and never stored, cropped or altered, and a photo is never on screen together
+with the guess map, which is not a Google map. Players only see an encrypted image address, because Google's own contains the location.
+
 ## Duels
 
 `/duel` has three ways in: create a friend match (6-letter code), join with a code, or **quick match** with the next

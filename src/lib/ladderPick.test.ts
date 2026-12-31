@@ -52,6 +52,18 @@ describe("pickLadder", () => {
     }
   });
 
+  it("always includes both images, near the end, and still varies the other hints", () => {
+    const withImages = [...ALL, { ...c("map.satellite", "built_env", 5.5), pinned: true }, { ...c("photo.street_view", "visual", 6), pinned: true }];
+    const others = new Set<string>();
+    for (let i = 0; i < 40; i++) {
+      const ids = pickLadder(withImages, `s${i}`).map((x) => x.id);
+      expect(ids).toHaveLength(LADDER_STEPS);
+      expect(ids.slice(4)).toEqual(["map.satellite", "photo.street_view", "give.borough_neighborhood", "give.lines_adjacent"]);
+      ids.slice(0, 4).forEach((x) => others.add(x.split(".")[0]));
+    }
+    expect([...others].sort()).toEqual(["census", "election", "ridership", "service", "structure"]);
+  });
+
   it("returns fewer steps when few hints exist, giveaways still last", () => {
     const l = pickLadder([c("geo.from_anchor", "built_env", 6), c("give.lines_adjacent", "giveaway", 8)], "s");
     expect(l.map((x) => x.id)).toEqual(["geo.from_anchor", "give.lines_adjacent"]);
