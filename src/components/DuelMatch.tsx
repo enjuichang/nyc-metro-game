@@ -1,19 +1,15 @@
 "use client";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DuelView } from "@/lib/duel/service";
 import { getComplexes, getRegion } from "@/lib/region";
 import type { ComplexSummary } from "@/lib/types";
+import { Pigeon, Rat, Signal } from "./art";
+import { GameShell, GameStage, GuessMap, GuessRow, LineStrip } from "./GameStage";
+import { GuessBox } from "./GuessBox";
 import { HintCard } from "./HintCard";
 import { LineMarkers } from "./LineMarker";
-import { StationSearch } from "./StationSearch";
 import type { MapPin } from "./GuessMap";
-
-const GuessMap = dynamic(() => import("./GuessMap").then((m) => m.GuessMap), {
-  ssr: false,
-  loading: () => <div className="h-full min-h-72 w-full animate-pulse rounded-[12px] bg-line" />,
-});
 
 const ERR: Record<string, string> = { forfeited: "You sat out this round.", already_guessed: "You already tried that station this round.", already_locked: "You already locked in this stage.", already_solved: "You already solved this round.", not_playing: "The stage just ended.", not_a_player: "You're watching this match." };
 
@@ -27,6 +23,9 @@ export function DuelMatch({ id }: { id: string }) {
   const [now, setNow] = useState(0);
   const offset = useRef(0);
   const [copied, setCopied] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  // Remember which stage a reread belongs to, so a new hint always shows itself.
+  const [reread, setReread] = useState<{ at: string; step: number } | null>(null);
 
   const apply = useCallback((json: DuelView, sentAt?: number) => {
     const recv = Date.now();
@@ -65,7 +64,7 @@ export function DuelMatch({ id }: { id: string }) {
     const sentAt = Date.now();
     const res = await fetch(`/api/v1/duels/${id}/lock`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ complexId: selected.id }) });
     const json = await res.json();
-    if (res.ok) { apply(json, sentAt); setSelected(null); setErr(null); } else setErr(ERR[json.error] ?? "Couldn't lock in.");
+    if (res.ok) { apply(json, sentAt); setSelected(null); setMapOpen(false); setErr(null); } else setErr(ERR[json.error] ?? "Couldn't lock in.");
   };
 
   useEffect(() => {
@@ -77,152 +76,133 @@ export function DuelMatch({ id }: { id: string }) {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  if (!v) return <div className="mx-auto max-w-6xl px-4 py-12 text-muted">{err ?? "Boarding…"}</div>;
+  if (!v) return <p className="p-8 text-lg font-bold">{err ?? "Boarding…"}</p>;
 
   const me = v.players.find((p) => p.seat === v.mySeat);
   const opp = v.players.find((p) => p.seat !== v.mySeat);
   const secs = (t: number | null) => (t == null ? 0 : Math.max(0, Math.ceil((t - now) / 1000)));
 
-  return (
-    <div>
-      <div className="bg-band text-band-text">
-        <div className="mx-auto max-w-6xl px-4 pb-4 pt-1">
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
-            <PointsBar name={me?.name ?? "You"} points={me?.points ?? 5000} label="You" />
-            <div className="text-center">
-              <div className="text-xs text-white/70">Round</div>
-              <div className="text-xl font-bold">{v.round?.no ?? v.lastRound?.no ?? 0}/{v.rounds}</div>
-              {v.round && v.round.multiplier > 1 && <div className="text-xs font-bold text-[#ffb35c]">×{v.round.multiplier}</div>}
-            </div>
-            <PointsBar name={opp?.name ?? "Waiting…"} points={opp?.points ?? 5000} label="Opponent" right />
-          </div>
-        </div>
+  const hud = (
+    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-6">
+      <Player name={me?.name ?? "You"} points={me?.points ?? 5000} label="You" art={<Pigeon className="h-full w-full" />} />
+      <div className="text-center">
+        <div className="font-display text-lg leading-tight sm:text-2xl">Round {v.round?.no ?? v.lastRound?.no ?? 1} of {v.rounds}</div>
+        {v.round && v.round.multiplier > 1 && <div className="font-display text-stop">×{v.round.multiplier} damage</div>}
       </div>
+      <Player name={opp?.name ?? "Waiting…"} points={opp?.points ?? 5000} label="Opponent" art={<Rat className="h-full w-full" />} right />
+    </div>
+  );
 
-      {v.status === "waiting" && (
-        <div className="mx-auto max-w-xl px-4 py-12 text-center">
-          <p className="text-muted">Send this code to your opponent</p>
-          <div className="mt-2 font-mono text-5xl font-bold tracking-[0.2em]">{v.code}</div>
-          <button className="mt-4 rounded-full border border-line bg-card px-4 py-2 text-sm font-bold" onClick={async () => { await navigator.clipboard.writeText(`Duel me on Next Stop: ${location.origin}/duel?code=${v.code} (code ${v.code})`); setCopied(true); }}>{copied ? "Copied!" : "Copy invite"}</button>
-          <p className="mt-6 text-sm text-muted">The match starts as soon as they join.</p>
+  if (v.status === "waiting") {
+    return (
+      <Notice>
+        <p className="font-bold">Send this code to your opponent</p>
+        <div className="mt-3 flex justify-center gap-1.5" aria-label={`Code ${v.code}`}>
+          {[...(v.code ?? "")].map((ch, i) => <span key={i} aria-hidden className="w-11 rounded-lg border-[3px] border-ink bg-go pt-1 text-center font-display text-4xl text-white">{ch}</span>)}
         </div>
-      )}
+        <button className="btn mt-5" onClick={async () => { await navigator.clipboard.writeText(`Duel me on Next Stop: ${location.origin}/duel?code=${v.code} (code ${v.code})`); setCopied(true); }}>{copied ? "Copied!" : "Copy invite"}</button>
+        <p className="mt-4 text-muted">The match starts as soon as they join.</p>
+      </Notice>
+    );
+  }
 
-      {v.status === "playing" && v.round && (
-        <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[1fr_minmax(0,28rem)]">
-          <section className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="text-sm font-bold uppercase tracking-wider text-muted">{v.round.isFinal ? "Final guess" : `Hint ${v.round.stage} of ${v.round.steps}`}</div>
-              <Ring seconds={secs(v.round.stageEndsAt)} total={v.round.isFinal ? 15 : 30} />
+  if (v.status === "finished" && !v.lastRound) {
+    return (
+      <Notice>
+        <h1 className="text-4xl">{v.winner === v.mySeat ? "You win!" : "Match over"}</h1>
+        <p className="mt-1">{v.winner === v.mySeat ? "Your opponent left the match." : "You were disconnected too many times."}</p>
+        <Link href="/duel" className="btn mt-5">Play again</Link>
+      </Notice>
+    );
+  }
+
+  if ((v.status === "reveal" || v.status === "finished") && v.lastRound) {
+    return <GameShell hud={hud}><Reveal v={v} complexes={complexes} center={center} nextIn={secs(v.revealEndsAt)} /></GameShell>;
+  }
+  if (!v.round) return <p className="p-8 text-lg font-bold">Boarding…</p>;
+
+  const r = v.round;
+  const stage = `${r.no}:${r.hints.length}`;
+  const showing = reread?.at === stage ? reread.step : r.hints.length;
+  const canGuess = v.mySeat != null && !r.iForfeited && !r.iSolved && !r.iLocked;
+  const rushed = r.opponentLocked && canGuess;
+  const left = secs(rushed ? r.lockWindowEndsAt : r.stageEndsAt);
+  const status = v.mySeat == null ? "You're watching this match."
+    : r.iForfeited ? "You were away too long and sat out this round. You're back for the next one."
+    : r.iSolved ? "Solved! Waiting for your opponent."
+    : r.iLocked ? "Locked in. Waiting for the stage to close…" : null;
+
+  return (
+    <GameShell hud={hud}>
+      <GameStage
+        mapOpen={mapOpen && canGuess}
+        onCloseMap={() => setMapOpen(false)}
+        map={<GuessMap complexes={complexes} center={center} interactive={canGuess} pins={[
+          ...r.myGuesses.map((g) => ({ id: g.complexId, kind: g.correct ? ("right" as const) : ("wrong" as const) })),
+          ...(selected ? [{ id: selected.id, kind: "selected" as const }] : []),
+        ]} onPick={setSelected} />}
+        left={
+          <>
+            <div className={`panel flex items-center gap-4 px-3 py-2 ${rushed ? "!bg-stop text-white" : ""}`} role={rushed ? "alert" : undefined}>
+              <Signal go={!rushed && left > 10} seconds={left} className="text-3xl" />
+              <div className="font-bold leading-tight">
+                {rushed ? "Opponent locked in. Make your guess!" : r.isFinal ? "Final guess" : `Next hint in ${left} seconds`}
+              </div>
             </div>
-            {v.opponentAwayUntil != null && (
-              <div className="rounded-[12px] border border-warn bg-card px-4 py-3 text-sm" role="status">
-                Opponent is reconnecting… they forfeit this round in {secs(v.opponentAwayUntil)}s.
-              </div>
+            {v.opponentAwayUntil != null && <p className="panel px-3 py-2" role="status">Opponent is reconnecting… they forfeit this round in {secs(v.opponentAwayUntil)}s.</p>}
+            {r.opponentForfeited && <p className="panel px-3 py-2">Your opponent dropped out of this round. Keep going.</p>}
+            {r.hints.length > 0 && <div className="panel flex px-3 pb-2 pt-1"><LineStrip total={r.steps} reached={r.hints.length} viewing={showing} onView={(step) => setReread({ at: stage, step })} /></div>}
+            {r.hints[showing - 1] && <HintCard key={`${r.no}-${showing}`} hint={r.hints[showing - 1]} step={showing} />}
+          </>
+        }
+        right={
+          <>
+            {status ? <p className={`panel p-4 text-lg font-bold ${r.iSolved ? "!bg-go text-white" : ""}`}>{status}</p> : (
+              <GuessBox complexes={complexes} selected={selected} onPick={setSelected} onConfirm={lockInGuess} confirmLabel="Lock in" exclude={r.myGuesses.map((g) => g.complexId)} stop>
+                {mapOpen && <div className="flex items-center gap-3 font-bold lg:hidden"><Signal go={!rushed && left > 10} seconds={left} className="text-xl" />{rushed ? "Opponent locked in!" : "Time left"}</div>}
+                {!mapOpen && <button className="btn btn-plain w-full !text-base lg:hidden" onClick={() => setMapOpen(true)}>Pick on the map</button>}
+              </GuessBox>
             )}
-            {v.round.opponentForfeited && <div className="rounded-[12px] border border-line bg-card px-4 py-3 text-sm">Your opponent dropped out of this round. Keep going.</div>}
-            {v.round.opponentLocked && !v.round.iLocked && !v.round.iSolved && (
-              <div className="flex items-center justify-between rounded-[12px] bg-stop px-4 py-3 font-bold text-white" role="alert">
-                <span>Opponent locked in. Stand clear of the closing doors.</span>
-                <span className="text-3xl tabular-nums" aria-live="assertive">{secs(v.round.lockWindowEndsAt)}s</span>
-              </div>
-            )}
-            {v.round.hints.length > 0 && <HintCard key={v.round.hints.length} hint={v.round.hints[v.round.hints.length - 1]} step={v.round.hints.length} />}
-            {v.round.hints.length > 1 && (
-              <details className="rounded-[12px] border border-line p-3">
-                <summary className="cursor-pointer text-sm font-bold text-muted">Earlier hints ({v.round.hints.length - 1})</summary>
-                <div className="mt-3 space-y-3">
-                  {v.round.hints.slice(0, -1).reverse().map((h, i) => <HintCard key={h.typeId} hint={h} step={v.round!.hints.length - 1 - i} compact />)}
-                </div>
-              </details>
-            )}
-          </section>
-          <section className="space-y-4 lg:sticky lg:top-4 lg:self-start">
-            {v.mySeat == null ? (
-              <p className="rounded-[12px] bg-card p-4">You&apos;re watching this match.</p>
-            ) : v.round.iForfeited ? (
-              <p className="rounded-[12px] bg-card p-4 font-bold">You were away too long and sat out this round. You&apos;re back for the next one.</p>
-            ) : v.round.iSolved ? (
-              <p className="rounded-[12px] bg-go p-4 font-bold text-white">Solved! Waiting for your opponent.</p>
-            ) : v.round.iLocked ? (
-              <p className="rounded-[12px] bg-card p-4 font-bold">Locked in. Waiting for the stage to close…</p>
-            ) : (
-              <>
-                <StationSearch complexes={complexes} onPick={setSelected} exclude={v.round.myGuesses.map((g) => g.complexId)} />
-                {selected && (
-                  <div className="flex items-center justify-between gap-3 rounded-[12px] border-2 border-stop bg-card p-3">
-                    <div>
-                      <div className="font-bold">{selected.name}</div>
-                      <div className="mt-1 flex items-center gap-2 text-xs text-muted"><LineMarkers ids={selected.lines} size={18} />{selected.borough}</div>
-                    </div>
-                    <button onClick={lockInGuess} className="rounded-full bg-stop px-5 py-2 font-bold text-white">Lock in</button>
-                  </div>
-                )}
-              </>
-            )}
-            {err && <p className="text-sm text-stop">{err}</p>}
-            {(v.round.myGuesses.length > 0 || v.round.opponentWrong > 0 || v.round.opponentSolved) && (
-              <ol className="overflow-hidden rounded-[12px] bg-band font-mono text-sm text-band-text">
-                {v.round.myGuesses.map((g, i) => (
-                  <li key={i} className="flex justify-between gap-3 border-b border-white/10 px-3 py-2 last:border-0">
-                    <span className={g.correct ? "text-[#5ee08f]" : "text-[#ffb35c]"}>{g.name}</span>
-                    <span className="text-white/80">{g.correct ? "Correct" : `${g.distanceKm.toFixed(1)} km · −${g.penalty}`}</span>
-                  </li>
+            {err && <p className="panel px-3 py-2 font-bold text-stop" role="alert">{err}</p>}
+            {!mapOpen && (r.myGuesses.length > 0 || r.opponentWrong > 0 || r.opponentSolved) && (
+              <ol className="panel overflow-hidden">
+                {r.myGuesses.map((g, i) => (
+                  <GuessRow key={i} correct={g.correct} name={g.name}>{g.correct ? "That's the one!" : `${g.distanceKm.toFixed(1)} km away, −${g.penalty} points`}</GuessRow>
                 ))}
-                {v.round.opponentWrong > 0 && <li className="px-3 py-2 text-white/70">Opponent: {v.round.opponentWrong} wrong guess{v.round.opponentWrong > 1 ? "es" : ""}</li>}
-                {v.round.opponentSolved && <li className="px-3 py-2 text-[#5ee08f]">Opponent solved it</li>}
+                {r.opponentWrong > 0 && <GuessRow correct={false} name="Opponent">{r.opponentWrong} wrong guess{r.opponentWrong > 1 ? "es" : ""}</GuessRow>}
+                {r.opponentSolved && <GuessRow correct name="Opponent">Solved it</GuessRow>}
               </ol>
             )}
-            {v.mySeat != null && !v.round.iLocked && !v.round.iSolved && (
-              <div className="h-72 lg:h-[24rem]">
-                <GuessMap complexes={complexes} center={center} pins={selected ? [{ id: selected.id, kind: "selected" }] : []} onPick={setSelected} />
-              </div>
-            )}
-          </section>
-        </div>
-      )}
+          </>
+        }
+      />
+    </GameShell>
+  );
+}
 
-      {v.status === "finished" && !v.lastRound && (
-        <div className="mx-auto max-w-xl px-4 py-12 text-center">
-          <div className="rounded-[12px] bg-band p-6 text-band-text">
-            <div className="text-3xl font-bold">{v.winner === v.mySeat ? "You win!" : "Match over"}</div>
-            <div className="mt-1 text-sm text-white/70">{v.winner === v.mySeat ? "Your opponent left the match." : "You were disconnected too many times."}</div>
-          </div>
-          <Link href="/duel" className="mt-6 inline-block rounded-full bg-stop px-5 py-2 font-bold text-white">Play again</Link>
-        </div>
-      )}
-
-      {(v.status === "reveal" || v.status === "finished") && v.lastRound && (
-        <Reveal v={v} complexes={complexes} center={center} nextIn={secs(v.revealEndsAt)} />
-      )}
+function Notice({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="street-scene flex flex-1 flex-col items-center px-4 pb-72 pt-14">
+      <div className="panel w-full max-w-md p-6 text-center">{children}</div>
     </div>
   );
 }
 
-function PointsBar({ name, points, label, right }: { name: string; points: number; label: string; right?: boolean }) {
+/** Health bar. Turns from green to yellow to red as points run out. */
+function Player({ name, points, label, art, right }: { name: string; points: number; label: string; art: React.ReactNode; right?: boolean }) {
   const pct = Math.max(0, Math.min(100, (points / 5000) * 100));
   return (
-    <div className={right ? "text-right" : ""}>
-      <div className="text-xs text-white/70">{label}</div>
-      <div className="truncate font-bold">{name}</div>
-      <div className={`mt-1 flex h-3 overflow-hidden rounded-full bg-white/15 ${right ? "justify-end" : ""}`}>
-        <div className="h-3 rounded-full bg-white transition-[width] duration-700 ease-out" style={{ width: `${pct}%` }} />
+    <div className={`flex min-w-0 items-center gap-3 ${right ? "flex-row-reverse text-right" : ""}`}>
+      <span className={`hidden h-14 w-14 shrink-0 overflow-hidden rounded-full border-[3px] border-ink px-1 pt-1.5 sm:block ${right ? "bg-[#ffb7a8]" : "bg-[#bfe9c9]"}`}>{art}</span>
+      <div className="min-w-0 flex-1">
+        <div className={`flex items-baseline justify-between gap-2 ${right ? "flex-row-reverse" : ""}`}>
+          <span className="truncate font-bold"><span className="sr-only">{label}: </span>{name}</span>
+          <span className="font-display text-xl sm:text-2xl">{points.toLocaleString("en-US")}</span>
+        </div>
+        <div className={`flex h-5 border-[3px] border-ink bg-white ${right ? "justify-end" : ""}`}>
+          <div className={`transition-[width] duration-700 ease-out motion-reduce:transition-none ${pct > 50 ? "bg-[#39c46d]" : pct > 20 ? "bg-taxi" : "bg-stop"}`} style={{ width: `${pct}%` }} />
+        </div>
       </div>
-      <div className="mt-1 text-lg font-bold tabular-nums">{points.toLocaleString("en-US")}</div>
-    </div>
-  );
-}
-
-function Ring({ seconds, total }: { seconds: number; total: number }) {
-  const r = 18, c = 2 * Math.PI * r;
-  const frac = Math.min(1, seconds / total);
-  return (
-    <div className="relative h-12 w-12" aria-label={`${seconds} seconds left`}>
-      <svg viewBox="0 0 44 44" className="h-12 w-12 -rotate-90">
-        <circle cx="22" cy="22" r={r} fill="none" stroke="var(--line)" strokeWidth="4" />
-        <circle cx="22" cy="22" r={r} fill="none" stroke={seconds <= 5 ? "var(--stop)" : "var(--accent)"} strokeWidth="4" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} strokeLinecap="round" />
-      </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-sm font-bold tabular-nums">{seconds}</span>
     </div>
   );
 }
@@ -238,57 +218,60 @@ function Reveal({ v, complexes, center, nextIn }: { v: DuelView; complexes: Comp
   const winnerText = v.winner == null ? "It's a tie" : v.winner === v.mySeat ? "You win!" : `${nameOf(v.winner)} wins`;
   const forfeitText = v.endedBy === "forfeit" ? (v.winner === v.mySeat ? "Your opponent left the match." : "You were disconnected too many times.") : null;
   return (
-    <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[1fr_minmax(0,28rem)]">
-      <section className="space-y-4">
-        {finished && (
-          <div className="rounded-[12px] bg-band p-6 text-center text-band-text">
-            <div className="text-3xl font-bold">{winnerText}</div>
-            {forfeitText && <div className="mt-1 text-sm text-white/70">{forfeitText}</div>}
-            {v.ratings?.filter((r) => r.seat === v.mySeat).map((r) => (
-              <div key={r.seat} className="mt-2 text-sm">Rating {r.before} → <span className="font-bold">{r.after}</span> ({r.after >= r.before ? "+" : ""}{r.after - r.before})</div>
-            ))}
-            {v.mode === "quick" && !v.ratings && <div className="mt-2 text-xs text-white/60">Sign in on both sides to make quick matches count for ratings.</div>}
-          </div>
-        )}
-        <div className="rounded-[12px] bg-card p-5 shadow-sm">
-          <div className="text-xs font-bold uppercase tracking-wider text-muted">Round {lr.no}{lr.multiplier > 1 ? ` · ×${lr.multiplier}` : ""} · the station was</div>
-          <div className="mt-1 text-2xl font-bold">{lr.answer?.name}</div>
-          {lr.answer && <div className="mt-2 flex items-center gap-2 text-sm text-muted"><LineMarkers ids={lr.answer.lines} />{lr.answer.borough}</div>}
-          <table className="mt-4 w-full text-sm">
-            <thead className="text-xs uppercase text-muted"><tr><th className="text-left">Player</th><th className="text-left">Guesses</th><th className="text-right">Points lost</th></tr></thead>
-            <tbody>
-              {lr.perSeat.map((p) => (
-                <tr key={p.seat} className="border-t border-line align-top">
-                  <td className="py-2 font-bold">{nameOf(p.seat)}</td>
-                  <td className="py-2">{p.guesses.map((g) => g.name).join(" → ") || (p.forfeited ? "Disconnected" : "No guess")}{p.solvedAt ? ` (solved on hint ${p.solvedAt})` : ""}</td>
-                  <td className="py-2 text-right font-bold text-stop">−{p.deduction.toLocaleString("en-US")}</td>
-                </tr>
+    <GameStage
+      mapInFlow
+      map={<GuessMap key={lr.no} complexes={complexes} center={center} pins={pins} interactive={false} fitPins />}
+      left={
+        <>
+          {finished && (
+            <div className={`panel p-5 ${v.winner === v.mySeat ? "!bg-taxi" : ""}`}>
+              <h1 className="text-4xl">{winnerText}</h1>
+              {forfeitText && <p className="mt-1">{forfeitText}</p>}
+              {v.ratings?.filter((r) => r.seat === v.mySeat).map((r) => (
+                <p key={r.seat} className="mt-1">Rating {r.before} → <span className="font-bold">{r.after}</span> ({r.after >= r.before ? "+" : ""}{r.after - r.before})</p>
               ))}
-            </tbody>
-          </table>
-          {!finished && <p className="mt-4 text-sm text-muted">Next round in {nextIn}s</p>}
-        </div>
-        {finished && (
-          <div className="rounded-[12px] bg-card p-5 shadow-sm">
-            <h2 className="font-bold">All rounds</h2>
-            <table className="mt-2 w-full text-sm">
-              <tbody>
-                {v.history.map((h) => (
-                  <tr key={h.no} className="border-t border-line"><td className="py-1">{h.no}</td><td>{h.answer}</td>{h.deductions.map((d, i) => <td key={i} className="text-right">−{d}</td>)}</tr>
+              {v.mode === "quick" && !v.ratings && <p className="mt-1 text-sm">Sign in on both sides to make quick matches count for ratings.</p>}
+              <Link href="/duel" className="btn btn-plain mt-3">Play again</Link>
+            </div>
+          )}
+          <div className="panel drop-in overflow-hidden" style={{ "--a": "var(--go)" } as React.CSSProperties}>
+            <div aria-hidden className="awning" />
+            <div className="px-5 pb-5 pt-3">
+              <p className="font-bold">The station was</p>
+              <h2 className="text-3xl leading-tight">{lr.answer?.name}</h2>
+              {lr.answer && <div className="mt-2 flex items-center gap-2 text-muted"><LineMarkers ids={lr.answer.lines} size={26} />{lr.answer.borough}</div>}
+              <ul className="mt-4 border-t-[3px] border-ink">
+                {lr.perSeat.map((p) => (
+                  <li key={p.seat} className="flex items-start justify-between gap-3 border-b-2 border-line py-2 last:border-0">
+                    <div>
+                      <div className="font-bold">{nameOf(p.seat)}</div>
+                      <div className="text-sm text-muted">{p.guesses.map((g) => g.name).join(" → ") || (p.forfeited ? "Disconnected" : "No guess")}{p.solvedAt ? ` (solved on hint ${p.solvedAt})` : ""}</div>
+                    </div>
+                    <span className="font-display text-xl text-stop">−{p.deduction.toLocaleString("en-US")}</span>
+                  </li>
                 ))}
-              </tbody>
-            </table>
-            <Link href="/duel" className="mt-4 inline-block rounded-full bg-stop px-5 py-2 font-bold text-white">Play again</Link>
+              </ul>
+              {!finished && <p className="mt-2 flex items-center gap-3 font-bold"><Signal go seconds={nextIn} className="text-lg" />until the next round</p>}
+            </div>
           </div>
-        )}
-        <details className="rounded-[12px] border border-line p-3">
-          <summary className="cursor-pointer text-sm font-bold text-muted">This round&apos;s hints</summary>
-          <div className="mt-3 space-y-3">{lr.ladder.map((h, i) => <HintCard key={h.typeId} hint={h} step={i + 1} showExplain compact />)}</div>
-        </details>
-      </section>
-      <section className="h-80 lg:sticky lg:top-4 lg:h-[28rem] lg:self-start">
-        <GuessMap key={lr.no} complexes={complexes} center={center} pins={pins} interactive={false} fitPins />
-      </section>
-    </div>
+          {finished && (
+            <div className="panel p-4">
+              <h2 className="text-xl">All rounds</h2>
+              <table className="mt-2 w-full text-sm">
+                <tbody>
+                  {v.history.map((h) => (
+                    <tr key={h.no} className="border-t-2 border-line"><td className="py-1.5 pr-2 font-bold">{h.no}</td><td>{h.answer}</td>{h.deductions.map((d, i) => <td key={i} className="pl-2 text-right">−{d}</td>)}</tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <details className="space-y-3">
+            <summary className="btn btn-plain">This round&apos;s hints</summary>
+            {lr.ladder.map((h, i) => <HintCard key={h.typeId} hint={h} step={i + 1} showExplain compact />)}
+          </details>
+        </>
+      }
+    />
   );
 }

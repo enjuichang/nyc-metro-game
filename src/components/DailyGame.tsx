@@ -1,17 +1,13 @@
 "use client";
-import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getComplexes } from "@/lib/region";
-import type { ComplexSummary, DailyView, GuessFeedback } from "@/lib/types";
+import type { ComplexSummary, DailyView } from "@/lib/types";
+import { DAILY, hintMultiplier } from "@/lib/scoring";
+import { GameShell, GameStage, GuessLog, GuessMap, LineStrip } from "./GameStage";
+import { GuessBox } from "./GuessBox";
 import { HintCard } from "./HintCard";
 import { LineMarkers } from "./LineMarker";
-import { StationSearch } from "./StationSearch";
 import type { MapPin } from "./GuessMap";
-
-const GuessMap = dynamic(() => import("./GuessMap").then((m) => m.GuessMap), {
-  ssr: false,
-  loading: () => <div className="h-full min-h-72 w-full animate-pulse rounded-[12px] bg-line" />,
-});
 
 const ERRORS: Record<string, string> = {
   already_guessed: "You already guessed that station.",
@@ -25,7 +21,8 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
   const [selected, setSelected] = useState<ComplexSummary | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showMap, setShowMap] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [reread, setReread] = useState<number | null>(null);
 
   const call = useCallback(
     async (action: string, body?: object) => {
@@ -36,6 +33,7 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
         const json = await res.json();
         if (!res.ok) throw new Error(ERRORS[json.error] ?? "Something went wrong. Try again.");
         setView(json);
+        setReread(null);
         return json as DailyView;
       } catch (e) {
         setError((e as Error).message);
@@ -55,6 +53,7 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
     if (!selected) return;
     await call("guess", { complexId: selected.id });
     setSelected(null);
+    setMapOpen(false);
   }, [call, selected]);
 
   const canReveal = !!view && !view.finished && view.hints.length < view.totalSteps;
@@ -69,12 +68,11 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
   }, [canReveal, busy, call, selected, submitGuess]);
 
   if (!view) {
-    return <div className="mx-auto max-w-6xl px-4 py-12 text-muted">{error ?? "Boarding…"}</div>;
+    return <p className="p-8 text-lg font-bold">{error ?? "Boarding…"}</p>;
   }
 
   const k = view.hints.length;
-  const current = view.finished ? null : view.hints[k - 1];
-  const earlier = view.finished ? [] : view.hints.slice(0, -1).reverse();
+  const showing = reread ?? k;
   const pins: MapPin[] = [
     ...view.guesses.map((g) => ({ id: g.complexId, kind: g.correct ? ("right" as const) : ("wrong" as const) })),
     ...(selected ? [{ id: selected.id, kind: "selected" as const }] : []),
@@ -82,104 +80,60 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
   ];
   const guessed = view.guesses.map((g) => g.complexId);
 
+  const worth = (n: number) => Math.round(DAILY.maxScore * hintMultiplier(n, view.totalSteps)).toLocaleString("en-US");
+  const dateText = new Date(view.date + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric" });
+
+  if (view.finished && view.result) return <Result view={view} gameName={gameName} dateText={dateText} map={<GuessMap region={region} complexes={complexes} center={center} pins={pins} interactive={false} fitPins />} />;
+
   return (
-    <div>
-      <div className="bg-band text-band-text">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 pb-4 pt-1">
-          <div>
-            <div className="text-2xl font-bold">{gameName} #{view.puzzleNo}</div>
-            <div className="text-sm text-white/70">{new Date(view.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</div>
+    <GameShell hud={
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-1">
+          <div className="leading-tight">
+            <h1 className="text-xl">{gameName} #{view.puzzleNo}</h1>
+            <div className="text-sm text-muted">{dateText}</div>
           </div>
-          {!view.finished && (
-            <div className="flex items-center gap-4">
-              <div aria-label={`Hint ${k} of ${view.totalSteps}`}>
-                <div className="text-xs text-white/70">Hint {k} of {view.totalSteps}</div>
-                <div className="mt-1 flex gap-1">
-                  {Array.from({ length: view.totalSteps }, (_, i) => (
-                    <span key={i} className={`h-2.5 w-2.5 rounded-full ${i < k ? "bg-white" : "bg-white/25"}`} />
-                  ))}
-                </div>
-              </div>
-              <div className="rounded-full bg-white/10 px-3 py-1 text-lg font-bold" title="Score multiplier">×{view.multiplier.toFixed(2)}</div>
-            </div>
-          )}
+          <div className="order-last flex w-full lg:order-none lg:w-auto lg:max-w-xl lg:flex-1">
+            <LineStrip total={view.totalSteps} reached={k} viewing={showing} onView={(n) => setReread(n === k ? null : n)} />
+          </div>
+          <div className="ml-auto text-right leading-tight">
+            <div className="font-display text-2xl">{worth(k)}</div>
+            <div className="text-sm text-muted">points if you get it now</div>
+          </div>
         </div>
-      </div>
-
-      {view.finished && view.result ? (
-        <Result view={view} complexes={complexes} center={center} pins={pins} />
-      ) : (
-        <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[1fr_minmax(0,28rem)]">
-          <section className="space-y-4" aria-live="polite">
-            {current && <HintCard key={k} hint={current} step={k} />}
-            {earlier.length > 0 && (
-              <details className="rounded-[12px] border border-line p-3" open={k <= 3}>
-                <summary className="cursor-pointer text-sm font-bold text-muted">Earlier hints ({earlier.length})</summary>
-                <div className="mt-3 space-y-3">
-                  {earlier.map((h, i) => (
-                    <HintCard key={h.typeId} hint={h} step={k - 1 - i} compact />
-                  ))}
-                </div>
-              </details>
-            )}
-          </section>
-
-          <section className="space-y-4 lg:sticky lg:top-4 lg:self-start">
-            <StationSearch complexes={complexes} onPick={setSelected} disabled={busy} exclude={guessed} />
-            {selected && (
-              <div className="flex items-center justify-between gap-3 rounded-[12px] border-2 border-accent bg-card p-3">
-                <div>
-                  <div className="font-bold">{selected.name}</div>
-                  <div className="mt-1 flex items-center gap-2 text-xs text-muted"><LineMarkers ids={selected.lines} size={18} />{selected.borough}</div>
-                </div>
-                <button onClick={submitGuess} disabled={busy} className="rounded-full bg-accent px-5 py-2 font-bold text-white disabled:opacity-50">Guess</button>
+      }>
+      <GameStage
+        mapOpen={mapOpen}
+        onCloseMap={() => setMapOpen(false)}
+        map={<GuessMap region={region} complexes={complexes} center={center} pins={pins} onPick={setSelected} />}
+        left={
+          <>
+            <HintCard key={showing} hint={view.hints[showing - 1]} step={showing} />
+            <div className="flex flex-wrap items-center gap-3">
+              {canReveal
+                ? <button onClick={() => call("reveal")} disabled={busy} className="btn">Next hint, for {worth(k + 1)}</button>
+                : <p className="panel px-3 py-1.5 font-bold">That&apos;s every hint. Take your best guess.</p>}
+              {reread && <button onClick={() => setReread(null)} className="btn btn-plain">Back to hint {k}</button>}
+            </div>
+          </>
+        }
+        right={
+          <>
+            <GuessBox complexes={complexes} selected={selected} onPick={setSelected} onConfirm={submitGuess} confirmLabel="Guess" busy={busy} exclude={guessed}>
+              {error && <p className="text-sm font-bold text-stop" role="alert">{error}</p>}
+              <div className="flex items-center justify-between gap-3 text-sm font-bold">
+                <span>{view.maxAttempts - view.guesses.length} of {view.maxAttempts} guesses left</span>
+                {!mapOpen && <button className="btn btn-plain !text-base lg:hidden" onClick={() => setMapOpen(true)}>Pick on the map</button>}
               </div>
-            )}
-            <div className="flex items-center justify-between text-sm">
-              <span className="flex items-center gap-2">
-                Guesses
-                {Array.from({ length: view.maxAttempts }, (_, i) => (
-                  <span key={i} className={`h-3.5 w-3.5 rounded-full border-2 ${i < view.guesses.length ? "border-stop bg-stop" : "border-muted"}`} />
-                ))}
-              </span>
-              <button onClick={() => call("reveal")} disabled={!canReveal || busy} className="rounded-full border border-line bg-card px-4 py-2 font-bold disabled:opacity-40">
-                {canReveal ? `Reveal next hint (×${nextMult(view).toFixed(2)})` : "No more hints"}
-              </button>
-            </div>
-            {error && <p className="text-sm text-stop">{error}</p>}
-            {view.guesses.length > 0 && <Departures guesses={view.guesses} />}
-            <button className="text-sm font-bold text-accent lg:hidden" onClick={() => setShowMap((s) => !s)}>{showMap ? "Hide map" : "Pick on the map"}</button>
-            <div className={`${showMap ? "block" : "hidden"} h-80 lg:block lg:h-[26rem]`}>
-              <GuessMap complexes={complexes} center={center} pins={pins} onPick={setSelected} />
-            </div>
-          </section>
-        </div>
-      )}
-    </div>
+            </GuessBox>
+            {view.guesses.length > 0 && !mapOpen && <GuessLog guesses={view.guesses} />}
+          </>
+        }
+      />
+    </GameShell>
   );
 }
 
-const MULTS = [1.0, 0.9, 0.78, 0.66, 0.54, 0.42, 0.3, 0.2];
-const nextMult = (v: DailyView) => MULTS[Math.min(v.hints.length, MULTS.length - 1)];
-
-const ARROWS: Record<string, string> = { N: "↑", NE: "↗", E: "→", SE: "↘", S: "↓", SW: "↙", W: "←", NW: "↖" };
-
-function Departures({ guesses }: { guesses: GuessFeedback[] }) {
-  return (
-    <ol className="overflow-hidden rounded-[12px] bg-band font-mono text-sm text-band-text">
-      {guesses.map((g) => (
-        <li key={g.complexId} className="flex items-center justify-between gap-3 border-b border-white/10 px-3 py-2 last:border-0">
-          <span className={`font-bold ${g.correct ? "text-[#5ee08f]" : "text-[#ffb35c]"}`}>{g.name}</span>
-          <span className="whitespace-nowrap text-white/80">
-            {g.correct ? "Correct" : <>{g.distanceKm.toFixed(1)} km {ARROWS[g.compass]} · {g.stopsAway ?? "?"} stops · {g.sharesLine ? "shares a line" : "no shared line"}</>}
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function Result({ view, complexes, center, pins }: { view: DailyView; complexes: ComplexSummary[]; center: [number, number]; pins: MapPin[] }) {
+function Result({ view, gameName, dateText, map }: { view: DailyView; gameName: string; dateText: string; map: React.ReactNode }) {
   const r = view.result!;
   const [shown, setShown] = useState(0);
   const [copied, setCopied] = useState(false);
@@ -206,34 +160,41 @@ function Result({ view, complexes, center, pins }: { view: DailyView; complexes:
   };
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[1fr_minmax(0,28rem)]">
-      <section className="space-y-4">
-        <div className={`rounded-[12px] bg-card p-6 shadow-sm ${r.solved ? "pulse-go" : ""}`}>
-          <div className="text-sm font-bold uppercase tracking-wider text-muted">{r.solved ? `Solved on hint ${r.hintsUsed}` : "Not this time"}</div>
-          <div className="mt-1 text-5xl font-bold">{shown.toLocaleString("en-US")}</div>
-          <div className="text-sm text-muted">out of 5,000</div>
-          <div className="mt-5 border-t border-line pt-4">
-            <div className="text-xs font-bold uppercase tracking-wider text-muted">The station was</div>
-            <div className="mt-1 text-2xl font-bold">{r.answer.name}</div>
-            <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-muted">
-              <LineMarkers ids={r.answer.lines} size={24} />
-              <span>{[r.neighborhood, r.answer.borough].filter(Boolean).join(", ")}</span>
+    <GameShell hud={
+        <h1 className="text-xl">{gameName} #{view.puzzleNo} <span className="font-sans text-sm text-muted">{dateText}</span></h1>
+      }>
+      <GameStage
+        mapInFlow
+        map={map}
+        left={
+          <>
+            <div className="panel drop-in overflow-hidden" style={{ "--a": r.solved ? "var(--go)" : "var(--stop)" } as React.CSSProperties}>
+              <div aria-hidden className="awning" />
+              <div className="px-5 pb-5 pt-3">
+                <p className="font-bold">{r.solved ? `You got it on hint ${r.hintsUsed}!` : "Not this time. It was"}</p>
+                <h2 className="text-3xl leading-tight">{r.answer.name}</h2>
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <LineMarkers ids={r.answer.lines} size={26} />
+                  <span className="text-muted">{[r.neighborhood, r.answer.borough].filter(Boolean).join(", ")}</span>
+                </div>
+                <div className="mt-4 flex items-end justify-between gap-3 border-t-[3px] border-ink pt-3">
+                  <div>
+                    <div className="font-display text-6xl leading-none">{shown.toLocaleString("en-US")}</div>
+                    <div className="mt-1 text-sm text-muted">out of 5,000</div>
+                    <span className="mt-1.5 block h-4 w-44 border-2 border-ink bg-white"><span className="block h-full bg-taxi" style={{ width: `${(shown / 5000) * 100}%` }} /></span>
+                  </div>
+                  <button onClick={share} className="btn">{copied ? "Copied!" : "Share"}</button>
+                </div>
+              </div>
             </div>
-          </div>
-          <pre className="mt-5 whitespace-pre-wrap rounded-lg bg-paper p-3 text-sm">{r.shareText}</pre>
-          <button onClick={share} className="mt-3 rounded-full bg-accent px-5 py-2 font-bold text-white">{copied ? "Copied!" : "Share result"}</button>
-        </div>
-        {view.guesses.length > 0 && <Departures guesses={view.guesses} />}
-        <h2 className="pt-2 text-xl font-bold">The full hint ladder</h2>
-        <div className="space-y-3">
-          {r.ladder.map((h, i) => (
-            <HintCard key={h.typeId} hint={h} step={i + 1} showExplain compact />
-          ))}
-        </div>
-      </section>
-      <section className="h-96 lg:sticky lg:top-4 lg:h-[32rem] lg:self-start">
-        <GuessMap complexes={complexes} center={center} pins={pins} interactive={false} fitPins />
-      </section>
-    </div>
+            <h2 className="panel inline-block px-3 pb-0.5 pt-1.5 text-xl">All the hints</h2>
+            {r.ladder.map((h, i) => (
+              <HintCard key={h.typeId} hint={h} step={i + 1} showExplain compact />
+            ))}
+          </>
+        }
+        right={view.guesses.length > 0 && <GuessLog guesses={view.guesses} />}
+      />
+    </GameShell>
   );
 }

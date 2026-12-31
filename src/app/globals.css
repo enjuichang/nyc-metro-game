@@ -1,29 +1,21 @@
 @import "tailwindcss";
 
-/* Design tokens (doc 11 §2.1). Dark mode is the "night platform" theme. */
+/* Design tokens (doc 13 §5): a sunny New York street. One theme, no dark variant. */
 :root {
-  --ink: #111418;
-  --paper: #f7f6f2;
+  color-scheme: light;
+  --ink: #16294d;
+  --paper: #fff6df;
   --card: #ffffff;
-  --line: #e4e2dc;
-  --muted: #6b7280;
-  --go: #1f9d55;
-  --warn: #e8a317;
-  --stop: #d64541;
-  --accent: #2f6feb;
-  --band: #111418;
+  --line: #d5dfee;
+  --muted: #4c5f85;
+  --go: #0b7a4b;
+  --warn: #ffc629;
+  --stop: #d93a22;
+  --accent: #1c62c4;
+  --band: #16294d;
   --band-text: #ffffff;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ink: #f2f1ec;
-    --paper: #0e1013;
-    --card: #181b20;
-    --line: #2a2e35;
-    --muted: #9aa1ad;
-    --band: #000000;
-    --band-text: #ffffff;
-  }
+  --sky: #c9ecfa;
+  --taxi: #ffc629;
 }
 
 @theme inline {
@@ -38,29 +30,75 @@
   --color-accent: var(--accent);
   --color-band: var(--band);
   --color-band-text: var(--band-text);
-  --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
-  --radius-card: 12px;
+  --color-sky: var(--sky);
+  --color-taxi: var(--taxi);
+  --font-sans: var(--font-overpass), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-lilita), var(--font-overpass), sans-serif;
 }
 
 body {
-  background: var(--paper);
+  background: var(--sky);
   color: var(--ink);
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
 
-@keyframes flip-in {
-  from { transform: perspective(600px) rotateX(-80deg); opacity: 0; }
-  to { transform: perspective(600px) rotateX(0); opacity: 1; }
+@layer base {
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 400; letter-spacing: 0.01em; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 }
-.flip-in { animation: flip-in 200ms ease-out both; transform-origin: top; }
-@keyframes pulse-go {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--go) 60%, transparent); }
-  100% { box-shadow: 0 0 0 18px transparent; }
+
+@layer components {
+  /* Everything that sits on the street: solid fill, ink outline, hard shadow. */
+  .panel { background: var(--card); border: 3px solid var(--ink); border-radius: 10px; box-shadow: 0 5px 0 var(--ink); }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+    border: 3px solid var(--ink); border-radius: 10px; background: var(--taxi); color: var(--ink);
+    padding: 0.5rem 1.1rem 0.4rem; font-family: var(--font-display); font-size: 1.125rem; line-height: 1.4; letter-spacing: 0.02em;
+    box-shadow: 0 4px 0 var(--ink); cursor: pointer; transition: transform 80ms, box-shadow 80ms;
+  }
+  .btn:hover:not(:disabled) { filter: brightness(1.05); }
+  .btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 0 0 var(--ink); }
+  .btn:disabled { background: #e6ebf3; color: #5b6b8b; cursor: not-allowed; }
+  .btn-go { background: var(--go); color: #fff; }
+  .btn-stop { background: var(--stop); color: #fff; }
+  .btn-plain { background: #fff; }
+
+  .field { width: 100%; border: 3px solid var(--ink); border-radius: 10px; background: #fff; padding: 0.7rem 0.9rem 0.6rem; font-size: 1.0625rem; }
+  .field::placeholder { color: var(--muted); }
+
+  /* Taxi checker strip. */
+  .checker { height: 12px; background: conic-gradient(var(--ink) 25%, #fff 0 50%, var(--ink) 0 75%, #fff 0) 0 0 / 12px 12px; }
+
+  /* Shop awning. Set --a for the stripe color. One 44px repeat holds two stripes and two scallops. */
+  .awning { position: relative; height: 30px; }
+  .awning::before, .awning::after { content: ""; position: absolute; inset: 0; }
+  .awning::before {
+    background: linear-gradient(90deg, var(--a) 50%, #fff 0) 0 0 / 44px 100% round;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='30' preserveAspectRatio='none' viewBox='0 0 44 30'%3E%3Cpath d='M0 0H44V18a11 11 0 0 1-22 0a11 11 0 0 1-22 0z'/%3E%3C/svg%3E") 0 0 / 44px 100% round;
+  }
+  .awning::after {
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='30' preserveAspectRatio='none' viewBox='0 0 44 30'%3E%3Cpath d='M0 0V18a11 10.5 0 0 0 22 0a11 10.5 0 0 0 22 0V0M22 0V18' fill='none' stroke='%2316294d' stroke-width='2.5'/%3E%3C/svg%3E") 0 0 / 44px 100% round;
+  }
+
+  /* White lettering with an ink outline, for titles that sit right on the artwork. */
+  .outlined { color: #fff; paint-order: stroke fill; -webkit-text-stroke: 10px var(--ink); stroke-linejoin: round; }
+
+  .street-scene { background: #7ccef4 url("/art/street.svg") 50% 100% / max(100%, 1150px) auto no-repeat; }
 }
-.pulse-go { animation: pulse-go 700ms ease-out 2; }
+
+@keyframes drop-in { 0% { transform: translateY(-18px) rotate(-1.2deg); opacity: 0; } 60% { transform: translateY(3px) rotate(0.4deg); opacity: 1; } 100% { transform: none; } }
+.drop-in { animation: drop-in 260ms ease-out both; }
+@keyframes pin-drop { 0% { transform: translateY(-60px); opacity: 0; } 65% { transform: translateY(0); opacity: 1; } 80% { transform: translateY(-7px); } 100% { transform: none; } }
+.pin-drop { animation: pin-drop 380ms ease-in both; }
+@keyframes blink { 50% { opacity: 0.25; } }
+.blink { animation: blink 1s steps(1) infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .flip-in { animation: fade 150ms both; }
-  .pulse-go { animation: none; }
-  @keyframes fade { from { opacity: 0 } to { opacity: 1 } }
+  .drop-in, .pin-drop, .blink { animation: none; }
+  .btn { transition: none; }
 }
+
+/* Map controls match the panels. */
+.maplibregl-ctrl-group:not(:empty) { border: 3px solid var(--ink); border-radius: 10px !important; box-shadow: 0 4px 0 var(--ink) !important; overflow: hidden; }
+.maplibregl-ctrl-group button + button { border-top: 3px solid var(--ink) !important; }
