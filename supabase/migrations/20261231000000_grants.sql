@@ -1,5 +1,5 @@
--- Supabase projects no longer expose new public tables to the API roles by default, so every table the
--- app uses needs an explicit grant. Row level security (set in earlier migrations) still applies on top.
+-- Newer Supabase projects may not expose new public tables to the API roles by default, so every table the
+-- app uses gets an explicit grant. Row level security (set in earlier migrations) still applies on top.
 
 -- The server (service role) does all the game's reads and writes.
 grant select, insert, update, delete on
