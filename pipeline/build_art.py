@@ -35,7 +35,7 @@ def text(x, y, t, size, f, font=None, ls=1):
 
 
 def cloud(x, y, k):
-    add(f'<path transform="translate({x} {y}) scale({k})" d="M0 40a22 22 0 0 1 14-41 34 34 0 0 1 64-10 26 26 0 0 1 40 20 20 20 0 0 1 2 31z" fill="{WHITE}"/>')
+    add(f'<g class="cloud"><path transform="translate({x} {y}) scale({k})" d="M0 40a22 22 0 0 1 14-41 34 34 0 0 1 64-10 26 26 0 0 1 40 20 20 20 0 0 1 2 31z" fill="{WHITE}"/></g>')
 
 
 def windows(x, y, w, h, cw, ch, gx, gy, f, s=0):
@@ -63,10 +63,21 @@ def water_tower(x, y, k=1.0, f="#C98B4E"):
 
 
 # --- Sky and skyline -------------------------------------------------------
-rect(0, 0, W, H, SKY, 0); rect(0, 300, W, 400, HAZE, 0)
+add("""<style>
+.cab{animation:drive 34s linear infinite}.cab.b{animation-delay:-19s}.cab.a{animation-delay:-8s}
+@keyframes drive{from{transform:translateX(-200px)}to{transform:translateX(2000px)}}
+.cloud{animation:drift 24s ease-in-out infinite alternate}.cloud:nth-of-type(2n){animation-duration:31s;animation-direction:alternate-reverse}
+@keyframes drift{from{transform:translateX(-28px)}to{transform:translateX(28px)}}
+.bob{animation:bob 2.6s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes bob{0%,70%,100%{transform:none}80%{transform:rotate(7deg)}90%{transform:rotate(-3deg)}}
+.tail{animation:tail 3s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:0% 100%}
+@keyframes tail{to{transform:rotate(16deg)}}
+@media(prefers-reduced-motion:reduce){.cloud,.bob,.tail{animation:none}.cab{animation-play-state:paused}}
+</style>""")
+rect(0, 0, W, H, SKY, 0)
 circ(1390, 120, 62, TAXI, 0)
 for a in [(120, 90, 1.5), (560, 60, 1.1), (1110, 110, 1.3), (1560, 190, 1.2), (330, 190, .8)]: cloud(*a)
-far = "#9AD6F2"
+far = "#A9DDF6"
 x = 0
 while x < W:
     w, h = rnd.randint(46, 90), rnd.randint(130, 260); rect(x, GROUND - 90 - h, w, h + 90, far, 0); x += w + rnd.randint(-4, 8)
@@ -137,6 +148,11 @@ tenement(1190, 200, 236, "#F7C04A", "#C4562E"); fire_escape(1208, 236, 164); sho
 brownstone(1398, 170, "#D2573B", "#93331F", BLUE); brownstone(1568, 170, "#D98C54", "#A05F34", GREEN)
 rect(1738, 300, 100, 300, "#8CCB9A"); windows(1750, 330, 60, 200, 22, 30, 12, 20, "#BDE7F8", 3)
 
+def cat(x, y):
+    add(f'<g transform="translate({x} {y})">'); path("M22 -4q20 -2 18 -22", s=7, c="#F28A2E", extra='class="tail"')
+    path("M-20 0q-2 -24 12 -30L-8 -46L2 -38h10L22 -46L22 -28q6 10 4 28z", "#F28A2E", 3); circ(2, -28, 2.2, INK, 0); circ(14, -28, 2.2, INK, 0); path("M5 -22q3 3 6 0", s=2); add("</g>")
+cat(1262, GROUND - 22)
+
 # Trees in the park between the two rows.
 for x, k in [(628, 1), (1160, .95), (700, .7), (1090, .75)]:
     add(f'<g transform="translate({x} {GROUND}) scale({k})">'); rect(-7, -60, 14, 60, "#A8653A"); path("M-52 -76a34 34 0 0 1 14-52 38 38 0 0 1 70-8 34 34 0 0 1 22 58 30 30 0 0 1-32 20h-46a28 28 0 0 1-28-18z", "#54B266"); path("M-22 -104q10 -14 24 -10M14 -84q12 2 18 -8", s=3); add("</g>")
@@ -166,18 +182,18 @@ rect(-24, -206, 46, 48, INK, 0, 5); path("M-3 -199a5 5 0 1 0 .1 0M-4 -186l-3 12-
 # Hydrant and pigeons.
 add(f'<g transform="translate(1180 {GROUND+22})">'); rect(-13, -44, 26, 42, RED, 4, 3); path("M-13 -44a13 13 0 0 1 26 0z", RED); rect(-19, -32, 38, 10, RED, 4, 3); rect(-17, -5, 34, 7, RED, 4); add("</g>")
 def pigeon(x, y, k, flip=1):
-    add(f'<g transform="translate({x} {y}) scale({k*flip} {k})">'); path("M-6 26v14M8 26v14M-12 40h10M2 40h10", s=4, c="#E8604A"); path("M-46 8Q-24 -14 4 -12Q8 -40 26 -40Q42 -38 38 -18Q36 26 4 28Q-22 28 -46 8z", "#93A5C0"); path("M8 -14Q26 -6 37 -14Q34 0 14 2z", "#3FB68B", 0); path("M-30 6Q-8 -6 8 6Q-4 22 -30 6z", "#6E82A3", 3); path("M38 -30l14 5-14 5z", TAXI, 3); circ(29, -30, 4.5, "#F5753B", 2.5); add("</g>")
+    add(f'<g transform="translate({x} {y}) scale({k*flip} {k})"><g class="bob">'); path("M-6 26v14M8 26v14M-12 40h10M2 40h10", s=4, c="#E8604A"); path("M-46 8Q-24 -14 4 -12Q8 -40 26 -40Q42 -38 38 -18Q36 26 4 28Q-22 28 -46 8z", "#93A5C0"); path("M8 -14Q26 -6 37 -14Q34 0 14 2z", "#3FB68B", 0); path("M-30 6Q-8 -6 8 6Q-4 22 -30 6z", "#6E82A3", 3); path("M38 -30l14 5-14 5z", TAXI, 3); circ(29, -30, 4.5, "#F5753B", 2.5); add("</g></g>")
 pigeon(780, GROUND - 14, .75); pigeon(604, GROUND - 6, .62, -1); pigeon(1262, GROUND - 6, .6)
 
 # Yellow cabs.
-def cab(x, y, k):
-    add(f'<g transform="translate({x} {y}) scale({k})">'); path("M-120 -30Q-118 -56 -84 -58L-52 -98Q-46 -106 -34 -106H34Q46 -106 54 -96L82 -60Q118 -56 122 -32V-8H-120z", TAXI, 5)
+def cab(name, y, k):
+    add(f'<g class="cab {name}"><g transform="translate(0 {y}) scale({k})">'); path("M-120 -30Q-118 -56 -84 -58L-52 -98Q-46 -106 -34 -106H34Q46 -106 54 -96L82 -60Q118 -56 122 -32V-8H-120z", TAXI, 5)
     path("M-70 -60L-44 -92Q-40 -96 -34 -96H-4V-60zM8 -96H32Q40 -96 44 -90L66 -60H8z", "#BDE7F8", 4); rect(-24, -124, 48, 19, WHITE, 4, 3); text(0, -109, "TAXI", 15, INK, ls=0)
     for i in range(14):
         for j in range(2): rect(-84 + i * 12, -48 + j * 7, 12, 7, INK if (i + j) % 2 else WHITE, 0)
     path("M2 -56V-12", s=3); circ(116, -34, 7, WHITE, 3); rect(-124, -44, 10, 14, RED, 3)
     for w in (-70, 72): circ(w, -6, 24, INK, 0); circ(w, -6, 11, "#DCE6EE", 0)
-    add("</g>")
-cab(430, GROUND + 78, 1); cab(1480, GROUND + 78, 1)
+    add("</g></g>")
+cab("a", GROUND + 78, 1); cab("b", GROUND + 78, 1)
 
 open(f"{sys.argv[1]}/street.svg", "w").write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" preserveAspectRatio="xMidYMax slice">' + "".join(out) + "</svg>")

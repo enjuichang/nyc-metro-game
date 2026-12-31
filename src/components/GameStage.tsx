@@ -1,7 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
 import type { GuessFeedback } from "@/lib/types";
-import { Signal, Train } from "./art";
+import { Direction, Signal, Train } from "./art";
 
 export const GuessMap = dynamic(() => import("./GuessMap").then((m) => m.GuessMap), {
   ssr: false,
@@ -75,17 +75,16 @@ function Hud({ children }: { children: React.ReactNode }) {
   return <div className="border-b-[3px] border-ink bg-card px-4 py-2 lg:px-5">{children}</div>;
 }
 
-const ARROWS: Record<string, string> = { N: "↑", NE: "↗", E: "→", SE: "↘", S: "↓", SW: "↙", W: "←", NW: "↖" };
-
 /** One guess with a WALK or DON'T WALK signal. */
-export function GuessRow({ correct, name, children }: { correct: boolean; name: string; children?: React.ReactNode }) {
+export function GuessRow({ correct, name, aside, children }: { correct: boolean; name: string; aside?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <li className="flex items-center gap-3 border-b-2 border-line px-3 py-2.5 last:border-0">
       <Signal go={correct} />
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <div className="font-bold leading-tight">{name}</div>
         <div className="text-sm leading-snug text-muted">{children}</div>
       </div>
+      {aside}
       <span className="sr-only">{correct ? "Correct" : "Wrong"}</span>
     </li>
   );
@@ -95,11 +94,10 @@ export function GuessLog({ guesses }: { guesses: GuessFeedback[] }) {
   return (
     <ol className="panel overflow-hidden">
       {guesses.map((g) => (
-        <GuessRow key={g.complexId} correct={g.correct} name={g.name}>
+        <GuessRow key={g.complexId} correct={g.correct} name={g.name} aside={!g.correct && <Direction bearing={g.bearingDeg} compass={g.compass} km={g.distanceKm} />}>
           {g.correct ? "That's the one!" : (
             <span className="flex flex-wrap gap-x-3">
-              <span className="font-bold text-ink">{g.distanceKm.toFixed(1)} km {ARROWS[g.compass]}</span>
-              <span>{g.stopsAway ?? "?"} {g.stopsAway === 1 ? "stop" : "stops"}</span>
+              <span>{g.stopsAway ?? "?"} {g.stopsAway === 1 ? "stop" : "stops"} away</span>
               <span>{g.sharesLine ? "Shares a line" : "No shared line"}</span>
             </span>
           )}

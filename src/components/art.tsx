@@ -81,3 +81,53 @@ export function Train({ className }: P) {
     </svg>
   );
 }
+
+/** An old brass subway token. One per guess you have left. */
+export function Token({ spent, className }: P & { spent?: boolean }) {
+  return (
+    <svg viewBox="0 0 32 32" className={className} aria-hidden>
+      <circle cx="16" cy="16" r="13.5" fill={spent ? "#fff" : "#F2B632"} stroke={spent ? "#9fb0cc" : INK} strokeWidth="3" strokeDasharray={spent ? "4 4" : undefined} />
+      {!spent && <><circle cx="16" cy="16" r="8.5" fill="none" stroke="#B97A0B" strokeWidth="2" /><path d="M16 10.5L21.5 16L16 21.5L10.5 16z" fill={INK} /></>}
+    </svg>
+  );
+}
+
+/** Points on offer, shown like the fare on a cab's meter. */
+export function Meter({ value, label }: { value: string; label: string }) {
+  return (
+    <div className="flex items-center gap-2.5 text-right">
+      <span className="max-w-24 text-sm leading-tight text-muted max-sm:sr-only">{label}</span>
+      <span key={value} className="meter min-w-[4.6em] rounded-lg border-[3px] border-ink bg-[#10161f] px-2.5 pb-0.5 pt-1.5 text-center font-display text-2xl leading-none text-[#ffb52e]">{value}<span aria-hidden className="ml-1 text-sm sm:hidden">pts</span></span>
+    </div>
+  );
+}
+
+/** Which way to go, and how far. */
+export function Direction({ bearing, compass, km }: { bearing: number; compass: string; km: number }) {
+  return (
+    <span className="flex shrink-0 flex-col items-center gap-0.5" title={`The station is ${km.toFixed(1)} km ${compass} of here`}>
+      <svg viewBox="0 0 32 32" className="h-8 w-8" role="img" aria-label={compass}>
+        <circle cx="16" cy="16" r="13.5" fill="#FFC629" stroke={INK} strokeWidth="3" />
+        <path d="M16 7L22 17H18V25H14V17H10z" fill={INK} transform={`rotate(${bearing} 16 16)`} />
+      </svg>
+      <span className="text-xs font-bold">{km.toFixed(1)} km</span>
+    </span>
+  );
+}
+
+const TAPE = ["#FFC629", "#D93A22", "#0B7A4B", "#1C62C4", "#FFFFFF", "#C63A86"];
+
+/** A ticker-tape parade for a win. Falls once, then it's gone. */
+export function TickerTape() {
+  return (
+    <div aria-hidden className="pointer-events-none fixed inset-0 z-30 overflow-hidden">
+      {Array.from({ length: 70 }, (_, i) => (
+        <span
+          key={i}
+          className="tape"
+          style={{ left: `${(i * 37) % 100}%`, width: 6 + (i % 3) * 3, height: 16 + (i % 5) * 7, background: TAPE[i % TAPE.length], animationDelay: `${((i * 53) % 100) / 80}s`, animationDuration: `${2.4 + ((i * 29) % 10) / 6}s`, "--spin": `${(i % 2 ? 1 : -1) * (360 + (i % 4) * 180)}deg`, "--sway": `${((i % 7) - 3) * 18}px` } as React.CSSProperties}
+        />
+      ))}
+    </div>
+  );
+}

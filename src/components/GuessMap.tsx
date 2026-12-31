@@ -76,8 +76,7 @@ export function GuessMap({ region = "nyc", complexes, center, pins, onPick, inte
           type: "geojson",
           data: { type: "FeatureCollection", features: complexes.map((c) => ({ type: "Feature", id: c.id, properties: { id: c.id, name: c.name }, geometry: { type: "Point", coordinates: [c.lon, c.lat] } })) },
         });
-        m.addLayer({ id: "stations", type: "circle", source: "stations", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 1.8, 12, 5, 15, 9], "circle-color": "#fff", "circle-stroke-color": INK, "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 9, 1, 12, 2.2, 15, 3.5] } });
-        // No glyphs URL in the style, so MapLibre draws labels with a local font and needs no font server.
+        m.addLayer({ id: "stations", type: "circle", source: "stations", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9.5, 1.9, 11, 3.4, 12, 5, 15, 9], "circle-color": "#fff", "circle-stroke-color": INK, "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 9.5, 0.9, 11, 1.6, 12, 2.2, 15, 3.5] } });
         m.addLayer({ id: "stations-label", type: "symbol", source: "stations", minzoom: 12.8, layout: { "text-field": ["get", "name"], "text-font": ["Overpass", "Arial", "sans-serif"], "text-size": 13, "text-offset": [0, 0.9], "text-anchor": "top" }, paint: { "text-color": INK, "text-halo-color": "#fff", "text-halo-width": 2 } });
         ready.current = ml;
         drawPins();
@@ -130,6 +129,8 @@ export function GuessMap({ region = "nyc", complexes, center, pins, onPick, inte
     if (latest.current.fitPins && all.length) {
       const xs = all.map((w) => w.at[0]), ys = all.map((w) => w.at[1]);
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      // On phones the map may have only just become visible.
+      m.resize();
       const pad = padding(el.current);
       m.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: { ...pad, top: pad.top + 60 }, maxZoom: 13.5, duration: reduce ? 0 : 1200 });
     }

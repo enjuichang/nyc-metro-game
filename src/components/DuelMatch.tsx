@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DuelView } from "@/lib/duel/service";
 import { getComplexes, getRegion } from "@/lib/region";
 import type { ComplexSummary } from "@/lib/types";
-import { Pigeon, Rat, Signal } from "./art";
+import { Pigeon, Rat, Signal, TickerTape } from "./art";
 import { GameShell, GameStage, GuessMap, GuessRow, LineStrip } from "./GameStage";
 import { GuessBox } from "./GuessBox";
 import { HintCard } from "./HintCard";
@@ -223,6 +223,7 @@ function Reveal({ v, complexes, center, nextIn }: { v: DuelView; complexes: Comp
       map={<GuessMap key={lr.no} complexes={complexes} center={center} pins={pins} interactive={false} fitPins />}
       left={
         <>
+          {finished && v.winner != null && v.winner === v.mySeat && <TickerTape />}
           {finished && (
             <div className={`panel p-5 ${v.winner === v.mySeat ? "!bg-taxi" : ""}`}>
               <h1 className="text-4xl">{winnerText}</h1>
@@ -260,7 +261,7 @@ function Reveal({ v, complexes, center, nextIn }: { v: DuelView; complexes: Comp
               <table className="mt-2 w-full text-sm">
                 <tbody>
                   {v.history.map((h) => (
-                    <tr key={h.no} className="border-t-2 border-line"><td className="py-1.5 pr-2 font-bold">{h.no}</td><td>{h.answer}</td>{h.deductions.map((d, i) => <td key={i} className="pl-2 text-right">−{d}</td>)}</tr>
+                    <tr key={h.no} className="border-t-2 border-line"><td className="py-1.5 pr-2 font-bold">{h.no}</td><td>{h.answer}</td>{h.deductions.map((d, i) => <td key={i} className="pl-2 text-right">−{d.toLocaleString("en-US")}</td>)}</tr>
                   ))}
                 </tbody>
               </table>

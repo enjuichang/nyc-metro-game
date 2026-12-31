@@ -40,7 +40,7 @@ function HintBody({ hint }: { hint: HintPayload }) {
       return (
         <dl className="grid gap-2 sm:grid-cols-2">
           {r.items.map((i) => (
-            <div key={i.label} className="rounded-md border-2 border-ink bg-paper px-3 py-2">
+            <div key={i.label} className="rounded-md border-2 border-ink bg-paper px-3 py-2 sm:odd:last:col-span-2">
               <dt className="text-sm leading-tight text-muted">{i.label}</dt>
               <dd className="mt-1 font-display text-2xl leading-tight">{i.value}</dd>
             </div>

@@ -66,6 +66,7 @@ body {
   .btn-plain { background: #fff; }
 
   .field { width: 100%; border: 3px solid var(--ink); border-radius: 10px; background: #fff; padding: 0.7rem 0.9rem 0.6rem; font-size: 1.0625rem; }
+  .field:focus { outline: none; border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
   .field::placeholder { color: var(--muted); }
 
   /* Taxi checker strip. */
@@ -92,13 +93,19 @@ body {
 .drop-in { animation: drop-in 260ms ease-out both; }
 @keyframes pin-drop { 0% { transform: translateY(-60px); opacity: 0; } 65% { transform: translateY(0); opacity: 1; } 80% { transform: translateY(-7px); } 100% { transform: none; } }
 .pin-drop { animation: pin-drop 380ms ease-in both; }
+@keyframes meter-tick { from { transform: translateY(-5px); filter: brightness(1.8); } }
+.meter { animation: meter-tick 220ms ease-out; }
+.tape { position: absolute; top: -50px; border: 1.5px solid var(--ink); animation: tape-fall linear both; }
+@keyframes tape-fall { to { transform: translate(var(--sway), calc(100vh + 80px)) rotate(var(--spin)) rotateX(var(--spin)); } }
 @keyframes blink { 50% { opacity: 0.25; } }
 .blink { animation: blink 1s steps(1) infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .drop-in, .pin-drop, .blink { animation: none; }
+  .drop-in, .pin-drop, .blink, .meter { animation: none; }
+  .tape { display: none; }
   .btn { transition: none; }
 }
 
 /* Map controls match the panels. */
 .maplibregl-ctrl-group:not(:empty) { border: 3px solid var(--ink); border-radius: 10px !important; box-shadow: 0 4px 0 var(--ink) !important; overflow: hidden; }
 .maplibregl-ctrl-group button + button { border-top: 3px solid var(--ink) !important; }
+.maplibregl-ctrl-attrib { border: 2px solid var(--ink); border-radius: 8px !important; font: 12px var(--font-sans) !important; color: var(--ink); }

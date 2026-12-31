@@ -3,6 +3,7 @@ import { Lilita_One, Overpass } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AccountLink } from "@/components/AccountLink";
+import { NavLinks } from "@/components/NavLinks";
 import { Pigeon } from "@/components/art";
 import "./globals.css";
 
@@ -25,11 +26,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               <Pigeon className="h-9 w-9" />
               <span className="max-[430px]:sr-only">Next Stop</span>
             </Link>
-            <div className="flex gap-4 pt-0.5 font-bold sm:gap-6">
-              <Link href="/daily/nyc" className="decoration-[3px] underline-offset-4 hover:underline">Daily</Link>
-              <Link href="/duel" className="decoration-[3px] underline-offset-4 hover:underline">Duel</Link>
-              <Link href="/leaderboard/nyc" className="decoration-[3px] underline-offset-4 hover:underline">Leaderboard</Link>
-            </div>
+            <Suspense>
+              <NavLinks />
+            </Suspense>
             <div className="ml-auto">
               <Suspense>
                 <AccountLink />
