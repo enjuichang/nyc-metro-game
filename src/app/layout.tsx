@@ -38,6 +38,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <footer className="border-t border-line px-4 py-6 text-center text-xs text-muted">
           Not affiliated with or endorsed by the MTA. Schedule data from MTA GTFS.{" "}
           <Link href="/data-sources" className="underline">Data sources</Link>
+          {" · "}
+          <Link href="/terms" className="underline">Terms</Link>
+          {" · "}
+          <Link href="/privacy" className="underline">Privacy</Link>
         </footer>
       </body>
     </html>

@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { browserClient } from "@/lib/supabase/browser";
@@ -38,6 +39,7 @@ export function LoginForm() {
   const params = useSearchParams();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [msg, setMsg] = useState<string | null>(params.get("error") ? "Sign-in didn't complete. Try again." : null);
   const [busy, setBusy] = useState(false);
@@ -60,8 +62,9 @@ export function LoginForm() {
       if (error) setMsg("Invalid email or password.");
       else { router.push("/daily/nyc"); router.refresh(); }
     } else {
+      if (!name.trim()) { setMsg("Choose a display name."); setBusy(false); return; }
       if (password.length < 10) { setMsg("Use at least 10 characters."); setBusy(false); return; }
-      const { error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: `${location.origin}/auth/callback?next=/daily/nyc` } });
+      const { error } = await sb.auth.signUp({ email, password, options: { data: { full_name: name.trim() }, emailRedirectTo: `${location.origin}/auth/callback?next=/daily/nyc` } });
       setMsg(error ? error.message : "Check your email for a link to confirm your account.");
     }
     setBusy(false);
@@ -83,6 +86,9 @@ export function LoginForm() {
         </>
       )}
       <form onSubmit={submit} className="space-y-3">
+        {mode === "signup" && (
+          <input required maxLength={40} autoComplete="nickname" placeholder="Display name (shown on the leaderboard)" value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-[12px] border border-line bg-card px-4 py-3" />
+        )}
         <input type="email" required autoComplete="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-[12px] border border-line bg-card px-4 py-3" />
         <input type="password" required autoComplete={mode === "signin" ? "current-password" : "new-password"} placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full rounded-[12px] border border-line bg-card px-4 py-3" />
         <button disabled={busy} className="w-full rounded-full bg-accent px-5 py-3 font-bold text-white disabled:opacity-50">{mode === "signin" ? "Sign in" : "Create account"}</button>
@@ -91,6 +97,9 @@ export function LoginForm() {
       <button className="text-sm text-accent" onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>
         {mode === "signin" ? "New here? Create an account" : "Have an account? Sign in"}
       </button>
+      <p className="text-xs text-muted">
+        By signing in or creating an account you agree to the <Link href="/terms" className="underline">terms</Link> and <Link href="/privacy" className="underline">privacy policy</Link>.
+      </p>
     </div>
   );
 }
