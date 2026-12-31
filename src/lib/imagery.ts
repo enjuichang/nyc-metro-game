@@ -1,6 +1,6 @@
 import "server-only";
 import { createCipheriv, createDecipheriv, createHmac } from "node:crypto";
-import { bearingDeg } from "./geo";
+import { bearingDeg, distanceKm } from "./geo";
 import { complexById } from "./region";
 import { gameSecret } from "./secret";
 
@@ -52,13 +52,38 @@ const url = (path: string, params: Record<string, string | number>) =>
   `${BASE}/${path}?${new URLSearchParams({ ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])), key: apiKey()! })}`;
 const get = (u: string) => fetch(u, { cache: "no-store", signal: AbortSignal.timeout(8000) });
 
-/** Nearest outdoor panorama. Metadata requests are free. */
-async function findPano(lat: number, lon: number) {
-  for (const radius of [60, 250]) {
-    const res = await get(url("streetview/metadata", { location: `${lat},${lon}`, radius, source: "outdoor" }));
-    const m = (await res.json()) as { status: string; pano_id?: string; location?: { lat: number; lng: number } };
-    if (m.status === "OK" && m.pano_id && m.location) return { id: m.pano_id, lat: m.location.lat, lon: m.location.lng };
-    if (m.status !== "ZERO_RESULTS" && m.status !== "NOT_FOUND") throw new Error(`Street View metadata: ${m.status}`);
+type Pano = { id: string; lat: number; lon: number };
+
+/** The panorama Google returns for a point, if Google itself took it. */
+async function googlePano(lat: number, lon: number, radius: number): Promise<Pano | null> {
+  const res = await get(url("streetview/metadata", { location: `${lat.toFixed(6)},${lon.toFixed(6)}`, radius, source: "outdoor" }));
+  const m = (await res.json()) as { status: string; copyright?: string; pano_id?: string; location?: { lat: number; lng: number } };
+  if (m.status === "ZERO_RESULTS" || m.status === "NOT_FOUND") return null;
+  if (m.status !== "OK") throw new Error(`Street View metadata: ${m.status}`);
+  // source=outdoor still returns visitors' own uploads: platforms with the station name in huge letters, office hallways.
+  if (!/^©\s*(\d{4}\s+)?Google$/.test(m.copyright?.trim() ?? "") || !m.pano_id || !m.location) return null;
+  return { id: m.pano_id, lat: m.location.lat, lon: m.location.lng };
+}
+
+/**
+ * Nearest street panorama taken by Google. Google returns only one panorama per point, so when an upload
+ * hides the street, look from points around the station. Metadata requests are free.
+ */
+export async function findPano(lat: number, lon: number): Promise<Pano | null> {
+  const here = await googlePano(lat, lon, 60);
+  if (here) return here;
+  for (const meters of [70, 140, 220]) {
+    const found = (
+      await Promise.all(
+        Array.from({ length: 8 }, (_, i) => {
+          const a = (i * Math.PI) / 4;
+          const dLat = (meters * Math.cos(a)) / 111_320;
+          const dLon = (meters * Math.sin(a)) / (111_320 * Math.cos((lat * Math.PI) / 180));
+          return googlePano(lat + dLat, lon + dLon, 40);
+        }),
+      )
+    ).filter((p) => p != null);
+    if (found.length) return found.sort((p, q) => distanceKm(lat, lon, p.lat, p.lon) - distanceKm(lat, lon, q.lat, q.lon))[0];
   }
   return null;
 }
