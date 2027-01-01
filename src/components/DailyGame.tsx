@@ -5,6 +5,7 @@ import type { ComplexSummary, DailyResult, DailyView } from "@/lib/types";
 import { DAILY, hintMultiplier } from "@/lib/scoring";
 import { Meter, TickerTape, Token } from "./art";
 import { GameShell, GameStage, GuessLog, GuessMap, LineStrip } from "./GameStage";
+import { MapSlot, PanelProvider, usePanel } from "./GoogleImagery";
 import { GuessBox } from "./GuessBox";
 import { HintCard } from "./HintCard";
 import { LineMarkers } from "./LineMarker";
@@ -57,6 +58,14 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
     setMapOpen(false);
   }, [call, selected]);
 
+  const k = view?.hints.length ?? 0;
+  const showing = reread ?? k;
+  const done = view?.finished ? view.result : undefined;
+  const hint = view?.hints[showing - 1] ?? null;
+  const slot = usePanel(done ? done.ladder : hint ? [hint] : [], done ? null : hint, done ? "result" : `${k}:${showing}`);
+  // On phones the map opens over the whole screen, so the photo behind it has to give way.
+  const panel = mapOpen && !done ? { ...slot, panel: "map" as const } : slot;
+
   const canReveal = !!view && !view.finished && view.hints.length < view.totalSteps;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -72,8 +81,6 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
     return <p className="p-8 text-lg font-bold">{error ?? "Boarding…"}</p>;
   }
 
-  const k = view.hints.length;
-  const showing = reread ?? k;
   const pins: MapPin[] = [
     ...view.guesses.map((g) => ({ id: g.complexId, kind: g.correct ? ("right" as const) : ("wrong" as const) })),
     ...(selected ? [{ id: selected.id, kind: "selected" as const }] : []),
@@ -84,9 +91,8 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
   const worth = (n: number) => Math.round(DAILY.maxScore * hintMultiplier(n, view.totalSteps)).toLocaleString("en-US");
   const dateText = new Date(view.date + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric" });
 
-  const done = view.finished ? view.result : undefined;
-
   return (
+    <PanelProvider value={panel}>
     <GameShell hud={done ? (
         <h1 className="text-xl">{gameName} #{view.puzzleNo} <span className="font-sans text-sm text-muted">{dateText}</span></h1>
       ) : (
@@ -107,7 +113,7 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
         mapInFlow={!!done}
         onCloseMap={() => setMapOpen(false)}
         // The same map stays mounted through the result, so it flies to the answer.
-        map={<GuessMap region={region} complexes={complexes} center={center} pins={pins} onPick={setSelected} interactive={!done} fitPins={!!done} />}
+        map={<MapSlot><GuessMap region={region} complexes={complexes} center={center} pins={pins} onPick={setSelected} interactive={!done} fitPins={!!done} /></MapSlot>}
         left={done ? <ResultPanel r={done} /> : (
           <>
             <HintCard key={showing} hint={view.hints[showing - 1]} step={showing} />
@@ -136,6 +142,7 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
         )}
       />
     </GameShell>
+    </PanelProvider>
   );
 }
 
