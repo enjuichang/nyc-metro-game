@@ -37,6 +37,13 @@ export type HintPayload = {
   explain: string;
 };
 
+/** What a guess has in common with the answer. `name` is always the guess's own place. */
+export type GuessMatch = {
+  line: boolean;
+  borough: { name: string | null; right: boolean };
+  neighborhood: { name: string | null; right: boolean };
+};
+
 export type GuessFeedback = {
   complexId: string;
   name: string;
@@ -45,7 +52,7 @@ export type GuessFeedback = {
   bearingDeg: number;
   compass: string;
   stopsAway: number | null;
-  sharesLine: boolean;
+  match: GuessMatch;
 };
 
 export type DailyView = {

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DuelView } from "@/lib/duel/service";
 import { getComplexes, getRegion } from "@/lib/region";
 import type { ComplexSummary } from "@/lib/types";
+import { GuessMatches } from "./GuessMatches";
 import { HintCard } from "./HintCard";
 import { LineMarkers } from "./LineMarker";
 import { StationSearch } from "./StationSearch";
@@ -164,9 +165,12 @@ export function DuelMatch({ id }: { id: string }) {
             {(v.round.myGuesses.length > 0 || v.round.opponentWrong > 0 || v.round.opponentSolved) && (
               <ol className="overflow-hidden rounded-[12px] bg-band font-mono text-sm text-band-text">
                 {v.round.myGuesses.map((g, i) => (
-                  <li key={i} className="flex justify-between gap-3 border-b border-white/10 px-3 py-2 last:border-0">
-                    <span className={g.correct ? "text-[#5ee08f]" : "text-[#ffb35c]"}>{g.name}</span>
-                    <span className="text-white/80">{g.correct ? "Correct" : `${g.distanceKm.toFixed(1)} km · −${g.penalty}`}</span>
+                  <li key={i} className="border-b border-white/10 px-3 py-2 last:border-0">
+                    <div className="flex justify-between gap-3">
+                      <span className={g.correct ? "text-[#5ee08f]" : "text-[#ffb35c]"}>{g.name}</span>
+                      <span className="whitespace-nowrap text-white/80">{g.correct ? "Correct" : `${g.distanceKm.toFixed(1)} km · −${g.penalty}`}</span>
+                    </div>
+                    {!g.correct && <GuessMatches match={g.match} />}
                   </li>
                 ))}
                 {v.round.opponentWrong > 0 && <li className="px-3 py-2 text-white/70">Opponent: {v.round.opponentWrong} wrong guess{v.round.opponentWrong > 1 ? "es" : ""}</li>}

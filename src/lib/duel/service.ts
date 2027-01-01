@@ -4,7 +4,7 @@ import { dailyAnswerId, regionToday } from "../daily";
 import { buildLadder } from "../ladder";
 import { distanceKm } from "../geo";
 import { complexById, getComplexes } from "../region";
-import { getFeatures } from "../region.server";
+import { getFeatures, matchGuess } from "../region.server";
 import { duelRoundMultiplier } from "../scoring";
 import { advance, createDuel, DuelError, joinDuel, lockIn, touch, type DuelState, type Seat } from "./engine";
 import { duelQueue } from "./queue";
@@ -224,7 +224,7 @@ export function view(s: DuelState, seat: Seat | null) {
           iForfeited: seat != null && !!r.forfeited[seat],
           opponentForfeited: opp != null && !!r.forfeited[opp],
           // My own guesses with feedback; only right/wrong for the opponent, never the station.
-          myGuesses: r.outcomes.flat().filter((o) => o.seat === seat).map((o) => ({ complexId: o.complexId, name: name(o.complexId), correct: o.correct, distanceKm: o.distanceKm, penalty: o.penalty })),
+          myGuesses: r.outcomes.flat().filter((o) => o.seat === seat).map((o) => ({ complexId: o.complexId, name: name(o.complexId), correct: o.correct, distanceKm: o.distanceKm, penalty: o.penalty, match: matchGuess(REGION, o.complexId, r.answerId) })),
           opponentWrong: r.outcomes.flat().filter((o) => o.seat === opp && !o.correct).length,
         }
       : null,

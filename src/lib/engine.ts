@@ -3,7 +3,7 @@ import type { AttemptState } from "./attempt";
 import { dailyPuzzle } from "./daily";
 import { bearingDeg, compass, distanceKm } from "./geo";
 import { complexById, getRegion } from "./region";
-import { stopsApart } from "./region.server";
+import { matchGuess, stopsApart } from "./region.server";
 import { DAILY, dailyScore, hintMultiplier } from "./scoring";
 import type { DailyView, GuessFeedback } from "./types";
 
@@ -29,7 +29,7 @@ export function feedback(region: string, answerId: string, guessId: string): Gue
     bearingDeg: Math.round(bearingDeg(g.lat, g.lon, a.lat, a.lon)),
     compass: compass(bearingDeg(g.lat, g.lon, a.lat, a.lon)),
     stopsAway: stopsApart(region, g.id, a.id),
-    sharesLine: g.lines.some((l) => a.lines.includes(l)),
+    match: matchGuess(region, g.id, a.id),
   };
 }
 
@@ -80,7 +80,7 @@ export function view(state: AttemptState): DailyView {
   const final = guesses[guesses.length - 1];
   const wrong = guesses.filter((g) => !g.correct).length - (final && !final.correct ? 1 : 0);
   const score = final
-    ? dailyScore({ k: state.k, steps: p.ladder.length, distanceKm: final.distanceKm, exact: final.correct, sharesLine: final.sharesLine, wrong })
+    ? dailyScore({ k: state.k, steps: p.ladder.length, distanceKm: final.distanceKm, exact: final.correct, sharesLine: final.match.line, wrong })
     : 0;
   const solved = !!final?.correct;
   const steps = guessSteps(state);

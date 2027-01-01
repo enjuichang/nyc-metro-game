@@ -3,6 +3,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getComplexes } from "@/lib/region";
 import type { ComplexSummary, DailyView, GuessFeedback } from "@/lib/types";
+import { GuessMatches } from "./GuessMatches";
 import { HintCard } from "./HintCard";
 import { LineMarkers } from "./LineMarker";
 import { StationSearch } from "./StationSearch";
@@ -168,11 +169,14 @@ function Departures({ guesses }: { guesses: GuessFeedback[] }) {
   return (
     <ol className="overflow-hidden rounded-[12px] bg-band font-mono text-sm text-band-text">
       {guesses.map((g) => (
-        <li key={g.complexId} className="flex items-center justify-between gap-3 border-b border-white/10 px-3 py-2 last:border-0">
-          <span className={`font-bold ${g.correct ? "text-[#5ee08f]" : "text-[#ffb35c]"}`}>{g.name}</span>
-          <span className="whitespace-nowrap text-white/80">
-            {g.correct ? "Correct" : <>{g.distanceKm.toFixed(1)} km {ARROWS[g.compass]} · {g.stopsAway ?? "?"} stops · {g.sharesLine ? "shares a line" : "no shared line"}</>}
-          </span>
+        <li key={g.complexId} className="border-b border-white/10 px-3 py-2 last:border-0">
+          <div className="flex items-center justify-between gap-3">
+            <span className={`font-bold ${g.correct ? "text-[#5ee08f]" : "text-[#ffb35c]"}`}>{g.name}</span>
+            <span className="whitespace-nowrap text-white/80">
+              {g.correct ? "Correct" : <>{g.distanceKm.toFixed(1)} km {ARROWS[g.compass]} · {g.stopsAway ?? "?"} {g.stopsAway === 1 ? "stop" : "stops"}</>}
+            </span>
+          </div>
+          {!g.correct && <GuessMatches match={g.match} />}
         </li>
       ))}
     </ol>
