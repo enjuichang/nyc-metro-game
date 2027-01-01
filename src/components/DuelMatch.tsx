@@ -8,6 +8,7 @@ import { Pigeon, Rat, Signal, TickerTape } from "./art";
 import { Street } from "./Street";
 import { GameShell, GameStage, GuessMap, GuessRow, LineStrip } from "./GameStage";
 import { GuessBox } from "./GuessBox";
+import { GuessMatches } from "./GuessMatches";
 import { HintCard } from "./HintCard";
 import { LineMarkers } from "./LineMarker";
 import type { MapPin } from "./GuessMap";
@@ -168,7 +169,7 @@ export function DuelMatch({ id }: { id: string }) {
             {!mapOpen && (r.myGuesses.length > 0 || r.opponentWrong > 0 || r.opponentSolved) && (
               <div className="panel"><ol className="lg:max-h-[min(26rem,45vh)] lg:overflow-y-auto">
                 {r.myGuesses.map((g, i) => (
-                  <GuessRow key={i} correct={g.correct} name={g.name}>{g.correct ? "That's the one!" : `${g.distanceKm.toFixed(1)} km away, −${g.penalty} points`}</GuessRow>
+                  <GuessRow key={i} correct={g.correct} name={g.name}>{g.correct ? "That's the one!" : <>{g.distanceKm.toFixed(1)} km away, −{g.penalty} points<GuessMatches match={g.match} /></>}</GuessRow>
                 ))}
                 {r.opponentWrong > 0 && <GuessRow correct={false} name="Opponent">{r.opponentWrong} wrong guess{r.opponentWrong > 1 ? "es" : ""}</GuessRow>}
                 {r.opponentSolved && <GuessRow correct name="Opponent">Solved it</GuessRow>}

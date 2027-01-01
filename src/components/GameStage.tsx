@@ -1,6 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
 import type { GuessFeedback } from "@/lib/types";
+import { GuessMatches } from "./GuessMatches";
 import { Direction, Signal, Train } from "./art";
 
 export const GuessMap = dynamic(() => import("./GuessMap").then((m) => m.GuessMap), {
@@ -96,10 +97,10 @@ export function GuessLog({ guesses }: { guesses: GuessFeedback[] }) {
       {guesses.map((g) => (
         <GuessRow key={g.complexId} correct={g.correct} name={g.name} aside={!g.correct && <Direction bearing={g.bearingDeg} compass={g.compass} km={g.distanceKm} />}>
           {g.correct ? "That's the one!" : (
-            <span className="flex flex-wrap gap-x-3">
-              <span>{g.stopsAway ?? "?"} {g.stopsAway === 1 ? "stop" : "stops"} away</span>
-              <span>{g.sharesLine ? "Shares a line" : "No shared line"}</span>
-            </span>
+            <>
+              {g.stopsAway ?? "?"} {g.stopsAway === 1 ? "stop" : "stops"} away
+              <GuessMatches match={g.match} />
+            </>
           )}
         </GuessRow>
       ))}

@@ -2,6 +2,8 @@ import "server-only";
 import featuresNyc from "@/data/nyc/features.json";
 import edgesNyc from "@/data/nyc/edges.json";
 import enrichNyc from "@/data/nyc/enrich_meta.json";
+import { matchPlaces } from "./match";
+import { complexById } from "./region";
 
 export type ComplexFeatures = {
   neighborhood: string | null;
@@ -52,6 +54,16 @@ export function getEnrichMeta(region: string) {
 
 export function getFeatures(region: string, complexId: string) {
   return FEATURES[region]?.[complexId] ?? null;
+}
+
+/** How a guessed complex compares with the answer: line, borough, neighborhood. */
+export function matchGuess(region: string, guessId: string, answerId: string) {
+  const place = (id: string) => ({
+    lines: complexById(region, id)?.lines ?? [],
+    borough: complexById(region, id)?.borough ?? null,
+    neighborhood: getFeatures(region, id)?.neighborhood ?? null,
+  });
+  return matchPlaces(place(guessId), place(answerId));
 }
 
 const adjCache = new Map<string, Map<string, string[]>>();
