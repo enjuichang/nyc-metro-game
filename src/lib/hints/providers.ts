@@ -2,6 +2,7 @@ import "server-only";
 import { getEnrichMeta, type ComplexFeatures } from "../region.server";
 import { getComplexes, getRoutes } from "../region";
 import { bearingDeg, compass, distanceKm } from "../geo";
+import { IMAGE_SIZE, imageryEnabled, imageryToken, type ImageryKind } from "../imagery";
 import type { ComplexSummary, HintCategory, HintPayload } from "../types";
 
 export type HintContext = {
@@ -17,6 +18,8 @@ export type HintProvider = {
   category: HintCategory;
   /** 1 = hardest … 8 = giveaway */
   baseTier: number;
+  /** Always in the ladder when it has data */
+  pinned?: boolean;
   build: (ctx: HintContext) => HintPayload | null;
 };
 
@@ -45,6 +48,13 @@ const ridershipSource = (region: string) => {
   return `MTA Subway Hourly Ridership, data.ny.gov (${monthYear(w.start)} to ${monthYear(last)})`;
 };
 const routeLabel = (region: string, id: string) => getRoutes(region).find((r) => r.id === id)?.label ?? id;
+
+const googleImage = (region: string, complexId: string, kind: ImageryKind, alt: string) => ({
+  kind: "google_image" as const,
+  src: `/api/v1/imagery/${imageryToken({ region, complexId, kind })}`,
+  alt,
+  ...IMAGE_SIZE,
+});
 
 export const PROVIDERS: HintProvider[] = [
   {
@@ -327,6 +337,40 @@ export const PROVIDERS: HintProvider[] = [
       source: GTFS,
       explain: "A complex is one answer even if it joins several stations by passageways, like Times Sq–42 St.",
     }),
+  },
+  {
+    id: "map.satellite",
+    category: "built_env",
+    baseTier: 5.5,
+    pinned: true,
+    build: ({ region, complex }) => {
+      if (!imageryEnabled()) return null;
+      return {
+        typeId: "map.satellite",
+        category: "built_env",
+        title: "The station from above",
+        render: googleImage(region, complex.id, "satellite", "Satellite image of the blocks around the station, without labels"),
+        source: "Google Maps",
+        explain: "The station is at the center of the picture. Street grids, rooftops, parks, water and elevated tracks all narrow down the part of the city.",
+      };
+    },
+  },
+  {
+    id: "photo.street_view",
+    category: "visual",
+    baseTier: 6,
+    pinned: true,
+    build: ({ region, complex }) => {
+      if (!imageryEnabled()) return null;
+      return {
+        typeId: "photo.street_view",
+        category: "visual",
+        title: "The street outside",
+        render: googleImage(region, complex.id, "street", "Street View photo taken near the station, looking away from it"),
+        source: "Google Maps Street View",
+        explain: "Taken from the street spot closest to the station, looking away from it so the station's own signs are less likely to be in the picture.",
+      };
+    },
   },
   {
     id: "geo.from_anchor",

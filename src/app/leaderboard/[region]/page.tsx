@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { Page } from "@/components/Page";
 import { cookieName, verify } from "@/lib/attempt";
 import { regionToday } from "@/lib/daily";
 import { REGIONS, getRegion } from "@/lib/region";
@@ -12,7 +13,7 @@ export function generateStaticParams() {
 
 export default function LeaderboardPage({ params }: PageProps<"/leaderboard/[region]">) {
   return (
-    <Suspense fallback={<div className="mx-auto max-w-2xl px-4 py-10 text-muted">Loading…</div>}>
+    <Suspense fallback={<p className="p-8 font-bold">Loading…</p>}>
       <Leaderboard params={params} />
     </Suspense>
   );
@@ -23,19 +24,18 @@ async function Leaderboard({ params }: { params: PageProps<"/leaderboard/[region
   const cfg = getRegion(region);
   if (!cfg) notFound();
   return (
-    <div className="mx-auto max-w-2xl px-4 py-10">
-      <h1 className="text-3xl font-bold">Today&apos;s leaderboard</h1>
-      <p className="mt-1 text-muted">{cfg.name}</p>
+    <Page title="Today's leaderboard" wide>
+      <p className="text-muted">{cfg.name}</p>
       <Suspense fallback={<p className="mt-6 text-muted">Loading…</p>}>
         <Board region={region} />
       </Suspense>
-    </div>
+    </Page>
   );
 }
 
 async function Board({ region }: { region: string }) {
   const admin = adminClient();
-  if (!admin) return <p className="mt-6 rounded-[12px] border border-line bg-card p-4 text-sm">The leaderboard turns on once Supabase is connected.</p>;
+  if (!admin) return <p className="mt-4 border-2 border-[#e9c98b] bg-white p-3">The leaderboard turns on once Supabase is connected.</p>;
   const date = regionToday(region);
   const jar = await cookies();
   const mine = verify(jar.get(cookieName(region))?.value);
@@ -50,17 +50,17 @@ async function Board({ region }: { region: string }) {
   // No spoilers: details show only after you finish today's puzzle (doc 09 §2).
   if (!finished) return <p className="mt-6">{count ?? 0} players have finished today. Finish yours to see the board.</p>;
   return (
-    <table className="mt-6 w-full text-left">
-      <thead className="text-xs uppercase tracking-wider text-muted">
-        <tr><th className="py-2">#</th><th>Player</th><th className="text-right">Hints</th><th className="text-right">Score</th></tr>
+    <table className="mt-4 w-full text-left">
+      <thead className="border-b-[3px] border-ink">
+        <tr><th className="px-2 py-2">#</th><th>Player</th><th className="text-right">Hints</th><th className="pr-2 text-right">Score</th></tr>
       </thead>
       <tbody>
         {(data ?? []).map((r, i) => (
-          <tr key={i} className="border-t border-line">
-            <td className="py-2 font-bold">{r.rank}</td>
+          <tr key={i} className={`border-t-2 border-line ${i === 0 ? "bg-taxi" : ""}`}>
+            <td className="px-2 pb-1.5 pt-2.5 font-display text-xl">{r.rank}</td>
             <td>{r.handle ?? r.display_name ?? "Player"}</td>
             <td className="text-right">{r.solved ? r.hints_revealed : "—"}</td>
-            <td className="text-right font-bold">{r.score.toLocaleString("en-US")}</td>
+            <td className="pr-2 text-right font-display text-xl">{r.score.toLocaleString("en-US")}</td>
           </tr>
         ))}
       </tbody>

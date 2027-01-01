@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
-import { Atkinson_Hyperlegible } from "next/font/google";
+import { Jersey_10, Pixelify_Sans } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AccountLink } from "@/components/AccountLink";
+import { NavLinks } from "@/components/NavLinks";
+import { Pigeon } from "@/components/art";
 import "./globals.css";
 
-const atkinson = Atkinson_Hyperlegible({ weight: ["400", "700"], subsets: ["latin"], variable: "--font-atkinson" });
+// Jersey 10 carries all text: its 2, 5 and 8 stay easy to tell apart. Pixelify Sans is only for big titles.
+const jersey = Jersey_10({ weight: "400", subsets: ["latin"], variable: "--font-jersey" });
+const pixel = Pixelify_Sans({ subsets: ["latin"], variable: "--font-pixel" });
 
 export const metadata: Metadata = {
   title: "Next Stop: the daily subway station game",
@@ -14,28 +18,27 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={atkinson.variable}>
-      <body className="min-h-dvh flex flex-col antialiased">
-        <header className="bg-band text-band-text">
-          <nav className="mx-auto flex max-w-6xl items-center gap-6 px-4 py-3">
-            <Link href="/" className="flex items-center gap-2 text-lg font-bold tracking-tight">
-              <span aria-hidden className="inline-block h-3 w-3 rounded-full bg-white" />
-              Next Stop
+    <html lang="en" className={`${jersey.variable} ${pixel.variable}`}>
+      <body className="flex min-h-dvh flex-col antialiased">
+        <header className="bg-taxi">
+          <nav className="flex h-14 items-center gap-4 px-4 sm:gap-7 lg:px-5">
+            <Link href="/" className="flex shrink-0 items-center gap-2 font-display text-2xl font-bold sm:text-3xl">
+              <Pigeon className="-my-2 h-[52px] w-[52px]" />
+              <span className="max-[430px]:sr-only">Next Stop</span>
             </Link>
-            <div className="flex gap-4 text-sm text-white/80">
-              <Link href="/daily/nyc" className="hover:text-white">Daily</Link>
-              <Link href="/duel" className="hover:text-white">Duel</Link>
-              <Link href="/leaderboard/nyc" className="hover:text-white">Leaderboard</Link>
-            </div>
+            <Suspense>
+              <NavLinks />
+            </Suspense>
             <div className="ml-auto">
               <Suspense>
                 <AccountLink />
               </Suspense>
             </div>
           </nav>
+          <div aria-hidden className="checker border-y-[3px] border-ink" />
         </header>
-        <main className="flex-1">{children}</main>
-        <footer className="border-t border-line px-4 py-6 text-center text-xs text-muted">
+        <main className="flex flex-1 flex-col">{children}</main>
+        <footer className="border-t-[3px] border-ink bg-band px-4 py-5 text-center text-sm text-band-text">
           Not affiliated with or endorsed by the MTA. Schedule data from MTA GTFS.{" "}
           <Link href="/data-sources" className="underline">Data sources</Link>
           {" · "}

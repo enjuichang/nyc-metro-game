@@ -65,10 +65,10 @@ export function StationSearch({ complexes, onPick, disabled, exclude = [] }: { c
         role="combobox"
         aria-expanded={open && results.length > 0}
         aria-controls="station-results"
-        className="w-full rounded-[12px] border border-line bg-card px-4 py-3 text-lg outline-none focus:border-accent disabled:opacity-50"
+        className="field text-lg disabled:opacity-60"
       />
       {open && results.length > 0 && (
-        <ul id="station-results" role="listbox" className="absolute z-20 mt-1 max-h-80 w-full overflow-auto rounded-[12px] border border-line bg-card shadow-lg">
+        <ul id="station-results" role="listbox" className="absolute z-20 mt-1 max-h-72 w-full overflow-auto border-[3px] border-ink bg-card shadow-[0_6px_rgb(27_33_71/0.35)]">
           {results.map((c, i) => (
             <li
               key={c.id}
@@ -76,11 +76,11 @@ export function StationSearch({ complexes, onPick, disabled, exclude = [] }: { c
               aria-selected={i === active}
               onMouseDown={(e) => { e.preventDefault(); pick(c); }}
               onMouseEnter={() => setActive(i)}
-              className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-2 ${i === active ? "bg-paper" : ""}`}
+              className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-2 ${i === active ? "bg-taxi" : ""}`}
             >
               <span>
                 <span className="font-bold">{c.name}</span>
-                <span className="ml-2 text-xs text-muted">{c.borough}</span>
+                <span className="ml-2 text-sm">{c.borough}</span>
               </span>
               <LineMarkers ids={c.lines} size={20} />
             </li>

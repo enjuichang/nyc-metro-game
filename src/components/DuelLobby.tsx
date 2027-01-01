@@ -1,6 +1,8 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Pigeon, Rat } from "./art";
+import { Street } from "./Street";
 
 const ERR: Record<string, string> = { not_found: "No match with that code.", match_full: "That match already has two players.", bad_request: "Check the code and your name." };
 
@@ -58,39 +60,46 @@ export function DuelLobby() {
   };
 
   return (
-    <div className="mx-auto max-w-xl px-4 py-12">
-      <h1 className="text-3xl font-bold">Duel</h1>
-      <p className="mt-2 text-muted">Same hints, same clock. 5 stations, 5,000 points each. When your opponent locks in, you have 15 seconds.</p>
-      <label className="mt-8 block text-sm font-bold">Your name
-        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={20} placeholder="Player" className="mt-1 w-full rounded-[12px] border border-line bg-card px-4 py-3 font-normal" />
-      </label>
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <div className="rounded-[12px] border-t-4 border-stop bg-card p-5 shadow-sm">
-          <div className="font-bold">Challenge a friend</div>
-          <p className="mt-1 text-sm text-muted">Get a code to send them.</p>
-          <button disabled={busy} onClick={() => go("/api/v1/duels", { name })} className="mt-4 w-full rounded-full bg-stop px-4 py-2 font-bold text-white disabled:opacity-50">Create match</button>
-        </div>
-        <form className="rounded-[12px] border-t-4 border-accent bg-card p-5 shadow-sm" onSubmit={(e) => { e.preventDefault(); go("/api/v1/duels/join", { code, name }); }}>
-          <div className="font-bold">Join with a code</div>
-          <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={6} placeholder="ABC123" aria-label="Match code" className="mt-2 w-full rounded-lg border border-line bg-paper px-3 py-2 text-center font-mono text-lg tracking-widest" />
-          <button disabled={busy || code.length < 6} className="mt-3 w-full rounded-full bg-accent px-4 py-2 font-bold text-white disabled:opacity-50">Join</button>
-        </form>
+    <Street className="pb-72 pt-8">
+      <div className="flex items-end gap-4">
+        <Pigeon className="h-20 w-20" />
+        <h1 className="outlined pb-2 text-6xl leading-none sm:text-7xl">Duel</h1>
+        <Rat className="h-20 w-20" />
       </div>
-      <div className="mt-4 rounded-[12px] border-t-4 border-ink bg-card p-5 shadow-sm">
-        <div className="font-bold">Quick match</div>
-        {ticket ? (
-          <div className="mt-2 flex items-center justify-between gap-3 text-sm">
-            <span aria-live="polite">Looking for an opponent… {waited}s</span>
-            <button onClick={cancel} className="rounded-full border border-line px-4 py-1.5 font-bold">Cancel</button>
+      <p className="mt-3 max-w-lg text-center font-bold">Same hints, same clock, 5 stations, 5,000 points each. When your opponent locks in, you have 15 seconds.</p>
+      <div className="panel mt-6 w-full max-w-2xl overflow-hidden" style={{ "--a": "var(--stop)" } as React.CSSProperties}>
+        <div aria-hidden className="awning" />
+        <div className="p-5 pt-3">
+          <label className="block font-bold">Your name
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={20} placeholder="Player" className="field mt-1 font-normal" />
+          </label>
+          <div className="mt-5">
+            {ticket ? (
+              <div className="flex items-center justify-between gap-3">
+                <span aria-live="polite" className="font-bold">Looking for an opponent… {waited}s</span>
+                <button onClick={cancel} className="btn btn-plain">Cancel</button>
+              </div>
+            ) : (
+              <button disabled={busy} onClick={quick} className="btn w-full !text-2xl">Find an opponent</button>
+            )}
           </div>
-        ) : (
-          <>
-            <p className="mt-1 text-sm text-muted">Play the next person who&apos;s looking.</p>
-            <button disabled={busy} onClick={quick} className="mt-3 w-full rounded-full bg-ink px-4 py-2 font-bold text-paper disabled:opacity-50">Find an opponent</button>
-          </>
-        )}
+          <div className="mt-5 grid gap-5 border-t-[3px] border-ink pt-4 sm:grid-cols-2">
+            <div className="flex flex-col">
+              <h2 className="text-xl">Challenge a friend</h2>
+              <p className="flex-1 text-muted">Get a code to send them.</p>
+              <button disabled={busy} onClick={() => go("/api/v1/duels", { name })} className="btn btn-stop mt-3 w-full">Create match</button>
+            </div>
+            <form className="flex flex-col" onSubmit={(e) => { e.preventDefault(); go("/api/v1/duels/join", { code, name }); }}>
+              <h2 className="text-xl">Join with a code</h2>
+              <div className="mt-auto flex gap-2 pt-3">
+                <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={6} placeholder="ABC123" aria-label="Match code" className="field min-w-0 !py-1.5 text-center font-display tracking-widest" />
+                <button disabled={busy || code.length < 6} className="btn btn-go">Join</button>
+              </div>
+            </form>
+          </div>
+          {error && <p className="mt-4 font-bold text-stop" role="alert">{error}</p>}
+        </div>
       </div>
-      {error && <p className="mt-4 text-sm text-stop">{error}</p>}
-    </div>
+    </Street>
   );
 }
