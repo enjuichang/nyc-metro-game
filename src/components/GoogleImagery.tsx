@@ -34,7 +34,7 @@ export function MapSlot({ children }: { children: ReactNode }) {
   const photos = panel === "photos";
   return (
     <div className="relative h-full w-full">
-      <div className={`h-full w-full ${photos ? "invisible" : ""}`}>{children}</div>
+      <div className={`h-full w-full ${photos ? "invisible **:invisible!" : ""}`}>{children}</div>
       {photos && (
         <div className="absolute inset-0 flex">
           <Street className="justify-center lg:items-end lg:justify-end lg:p-5">
