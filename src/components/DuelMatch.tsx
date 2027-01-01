@@ -7,7 +7,9 @@ import type { ComplexSummary } from "@/lib/types";
 import { Pigeon, Rat, Signal, TickerTape } from "./art";
 import { Street } from "./Street";
 import { GameShell, GameStage, GuessMap, GuessRow, LineStrip } from "./GameStage";
+import { MapSlot, PanelProvider, usePanel } from "./GoogleImagery";
 import { GuessBox } from "./GuessBox";
+import { GuessMatches } from "./GuessMatches";
 import { HintCard } from "./HintCard";
 import { LineMarkers } from "./LineMarker";
 import type { MapPin } from "./GuessMap";
@@ -35,6 +37,11 @@ export function DuelMatch({ id }: { id: string }) {
     setV(json);
   }, []);
   const finished = v?.status === "finished";
+  const reached = v?.round?.hints.length ?? 0;
+  const stage = `${v?.round?.no}:${reached}`;
+  const showing = reread?.at === stage ? reread.step : reached;
+  const shownHint = v?.round?.hints[showing - 1] ?? null;
+  const slot = usePanel(shownHint ? [shownHint] : [], shownHint, `${stage}:${showing}`);
 
   useEffect(() => {
     let stop = false;
@@ -123,8 +130,6 @@ export function DuelMatch({ id }: { id: string }) {
   if (!v.round) return <p className="p-8 text-lg font-bold">Boarding…</p>;
 
   const r = v.round;
-  const stage = `${r.no}:${r.hints.length}`;
-  const showing = reread?.at === stage ? reread.step : r.hints.length;
   const canGuess = v.mySeat != null && !r.iForfeited && !r.iSolved && !r.iLocked;
   const rushed = r.opponentLocked && canGuess;
   const left = secs(rushed ? r.lockWindowEndsAt : r.stageEndsAt);
@@ -133,15 +138,19 @@ export function DuelMatch({ id }: { id: string }) {
     : r.iSolved ? "Solved! Waiting for your opponent."
     : r.iLocked ? "Locked in. Waiting for the stage to close…" : null;
 
+  // On phones the map opens over the whole screen, so the photo behind it has to give way.
+  const panel = mapOpen && canGuess ? { ...slot, panel: "map" as const } : slot;
+
   return (
+    <PanelProvider value={panel}>
     <GameShell hud={hud}>
       <GameStage
         mapOpen={mapOpen && canGuess}
         onCloseMap={() => setMapOpen(false)}
-        map={<GuessMap complexes={complexes} center={center} interactive={canGuess} pins={[
+        map={<MapSlot><GuessMap complexes={complexes} center={center} interactive={canGuess} pins={[
           ...r.myGuesses.map((g) => ({ id: g.complexId, kind: g.correct ? ("right" as const) : ("wrong" as const) })),
           ...(selected ? [{ id: selected.id, kind: "selected" as const }] : []),
-        ]} onPick={setSelected} />}
+        ]} onPick={setSelected} /></MapSlot>}
         left={
           <>
             <div className={`panel flex items-center gap-4 px-3 py-2 ${rushed ? "!bg-stop text-white" : ""}`} role={rushed ? "alert" : undefined}>
@@ -168,7 +177,7 @@ export function DuelMatch({ id }: { id: string }) {
             {!mapOpen && (r.myGuesses.length > 0 || r.opponentWrong > 0 || r.opponentSolved) && (
               <div className="panel"><ol className="lg:max-h-[min(26rem,45vh)] lg:overflow-y-auto">
                 {r.myGuesses.map((g, i) => (
-                  <GuessRow key={i} correct={g.correct} name={g.name}>{g.correct ? "That's the one!" : `${g.distanceKm.toFixed(1)} km away, −${g.penalty} points`}</GuessRow>
+                  <GuessRow key={i} correct={g.correct} name={g.name}>{g.correct ? "That's the one!" : <>{g.distanceKm.toFixed(1)} km away, −{g.penalty} points<GuessMatches match={g.match} /></>}</GuessRow>
                 ))}
                 {r.opponentWrong > 0 && <GuessRow correct={false} name="Opponent">{r.opponentWrong} wrong guess{r.opponentWrong > 1 ? "es" : ""}</GuessRow>}
                 {r.opponentSolved && <GuessRow correct name="Opponent">Solved it</GuessRow>}
@@ -178,6 +187,7 @@ export function DuelMatch({ id }: { id: string }) {
         }
       />
     </GameShell>
+    </PanelProvider>
   );
 }
 
@@ -210,6 +220,7 @@ function Player({ name, points, label, art, right }: { name: string; points: num
 
 function Reveal({ v, complexes, center, nextIn }: { v: DuelView; complexes: ComplexSummary[]; center: [number, number]; nextIn: number }) {
   const lr = v.lastRound!;
+  const panel = usePanel(lr.ladder, null, lr.no);
   const pins: MapPin[] = [
     ...lr.perSeat.flatMap((p) => p.guesses.filter((g) => g.id !== lr.answer?.id).map((g) => ({ id: g.id, kind: "wrong" as const }))),
     ...(lr.answer ? [{ id: lr.answer.id, kind: "answer" as const }] : []),
@@ -219,9 +230,10 @@ function Reveal({ v, complexes, center, nextIn }: { v: DuelView; complexes: Comp
   const winnerText = v.winner == null ? "It's a tie" : v.winner === v.mySeat ? "You win!" : `${nameOf(v.winner)} wins`;
   const forfeitText = v.endedBy === "forfeit" ? (v.winner === v.mySeat ? "Your opponent left the match." : "You were disconnected too many times.") : null;
   return (
+    <PanelProvider value={panel}>
     <GameStage
       mapInFlow
-      map={<GuessMap key={lr.no} complexes={complexes} center={center} pins={pins} interactive={false} fitPins />}
+      map={<MapSlot><GuessMap key={lr.no} complexes={complexes} center={center} pins={pins} interactive={false} fitPins /></MapSlot>}
       left={
         <>
           {finished && v.winner != null && v.winner === v.mySeat && <TickerTape />}
@@ -275,5 +287,6 @@ function Reveal({ v, complexes, center, nextIn }: { v: DuelView; complexes: Comp
         </>
       }
     />
+    </PanelProvider>
   );
 }

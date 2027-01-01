@@ -2,7 +2,7 @@ import type { HintCategory } from "./types";
 
 export const LADDER_STEPS = 8;
 
-export type Candidate<T> = { id: string; category: HintCategory; tier: number; value: T };
+export type Candidate<T> = { id: string; category: HintCategory; tier: number; pinned?: boolean; value: T };
 
 /** Small deterministic hash so the same station always gets the same ladder. */
 function hash(s: string) {
@@ -14,6 +14,7 @@ function hash(s: string) {
 /**
  * Choose the ladder from every hint that has data (doc 02 §6):
  * - giveaways always fill the last steps;
+ * - pinned hints (the Google images) always get a step;
  * - the other steps take one hint per category first, so a ladder covers as many kinds of clue as it can,
  *   then fill any free steps with the hardest hints left from the categories used least;
  * - inside a category, any hint within one tier of the hardest one can be chosen, picked by a hash of
@@ -24,11 +25,13 @@ function hash(s: string) {
 export function pickLadder<T>(cands: Candidate<T>[], seed: string, steps = LADDER_STEPS): Candidate<T>[] {
   const give = cands.filter((c) => c.category === "giveaway").sort((a, b) => a.tier - b.tier);
   const rest = cands.filter((c) => c.category !== "giveaway");
-  const slots = Math.max(0, steps - give.length);
+  const pinned = rest.filter((c) => c.pinned);
+  const slots = Math.max(0, steps - give.length - pinned.length);
   const rank = (c: Candidate<T>) => hash(`${seed}:${c.id}`);
 
   const byCat = new Map<HintCategory, Candidate<T>[]>();
   for (const c of rest) {
+    if (pinned.some((p) => p.category === c.category)) continue;
     if (!byCat.has(c.category)) byCat.set(c.category, []);
     byCat.get(c.category)!.push(c);
   }
@@ -38,13 +41,14 @@ export function pickLadder<T>(cands: Candidate<T>[], seed: string, steps = LADDE
     const pool = list.filter((c) => c.tier <= best + 1).sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id));
     chosen.push(pool[0]);
   }
-  // more categories than slots: keep the hardest ones
-  chosen.sort((a, b) => a.tier - b.tier || a.id.localeCompare(b.id));
+  // more categories than slots: the station's hash decides which sit out, so no kind of clue always loses
+  chosen.sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id));
   chosen.splice(slots);
+  chosen.push(...pinned);
   // fewer categories than slots: fill with the hardest hints left, from the categories used least so far
   const left = rest.filter((c) => !chosen.includes(c));
   const used = (cat: HintCategory) => chosen.filter((c) => c.category === cat).length;
-  while (chosen.length < slots && left.length) {
+  while (chosen.length < slots + pinned.length && left.length) {
     left.sort((a, b) => used(a.category) - used(b.category) || a.tier - b.tier || rank(a) - rank(b));
     chosen.push(left.shift()!);
   }

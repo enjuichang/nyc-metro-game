@@ -1,6 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
 import type { GuessFeedback } from "@/lib/types";
+import { GuessMatches } from "./GuessMatches";
 import { Direction, Signal, Train } from "./art";
 
 export const GuessMap = dynamic(() => import("./GuessMap").then((m) => m.GuessMap), {
@@ -27,7 +28,7 @@ export function GameStage({ map, left, right, mapOpen = false, onCloseMap, mapIn
         {map}
         {mapOpen && <button onClick={onCloseMap} className="btn btn-plain absolute left-3 top-3 lg:hidden">Back to hints</button>}
       </div>
-      <section aria-live="polite" className="space-y-4 lg:absolute lg:bottom-0 lg:left-0 lg:top-0 lg:w-[28.5rem] lg:overflow-y-auto lg:p-5 lg:[scrollbar-width:none] lg:pointer-events-none lg:*:pointer-events-auto">{left}</section>
+      <section aria-live="polite" className="space-y-4 lg:absolute lg:bottom-0 lg:left-0 lg:top-0 lg:w-[28.5rem] xl:has-[img]:w-[38rem] lg:overflow-y-auto lg:p-5 lg:[scrollbar-width:none] lg:pointer-events-none lg:*:pointer-events-auto">{left}</section>
       {right && <section className={`space-y-4 ${mapOpen ? "fixed inset-x-3 bottom-4 z-50 lg:inset-x-auto lg:bottom-auto" : ""} lg:absolute lg:right-5 lg:top-5 lg:z-10 lg:w-[22rem]`}>{right}</section>}
     </div>
   );
@@ -96,10 +97,10 @@ export function GuessLog({ guesses }: { guesses: GuessFeedback[] }) {
       {guesses.map((g) => (
         <GuessRow key={g.complexId} correct={g.correct} name={g.name} aside={!g.correct && <Direction bearing={g.bearingDeg} compass={g.compass} km={g.distanceKm} />}>
           {g.correct ? "That's the one!" : (
-            <span className="flex flex-wrap gap-x-3">
-              <span>{g.stopsAway ?? "?"} {g.stopsAway === 1 ? "stop" : "stops"} away</span>
-              <span>{g.sharesLine ? "Shares a line" : "No shared line"}</span>
-            </span>
+            <>
+              {g.stopsAway ?? "?"} {g.stopsAway === 1 ? "stop" : "stops"} away
+              <GuessMatches match={g.match} />
+            </>
           )}
         </GuessRow>
       ))}
