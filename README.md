@@ -52,10 +52,26 @@ Guests keep theirs in a signed cookie and never appear on the leaderboard.
 
 ## Weather on the home page
 
-The street on `/` shows New York's real weather and time of day. The server reads the latest National Weather Service
-observation for Central Park (no API key, free for any use), falls back to LaGuardia and JFK, and shares one reading
-between all visitors for about five minutes. Sunrise and sunset are computed from the date. If no fresh reading is
-available, only the time of day changes. The server needs to reach `api.weather.gov`.
+The street on `/` shows New York's real weather and time of day. The server reads the latest report for Central Park,
+then LaGuardia, then JFK, and shares one reading between all visitors for about five minutes. Sunrise and sunset are
+computed from the region's `center`. If no fresh reading is available, only the time of day changes.
+
+Each region in `src/lib/region.ts` says where its weather comes from, as a list of sources tried in order:
+
+| Source | Covers | Host the server must reach |
+|---|---|---|
+| `metar` | Airports and some cities worldwide, including the US and Europe | `aviationweather.gov` |
+| `nws` | US only. New York's backup | `api.weather.gov` |
+
+Neither needs a key. **To add a city**, give its region a `weather` entry. No other weather code changes:
+
+```ts
+weather: { units: "C", sources: [{ type: "metar", stations: [["EGLC", "London City"], ["EGLL", "Heathrow"]] }] }
+```
+
+**To add a service with a different data format**, write a `Source` in `src/lib/weather/sources/` that checks the
+response and returns `Reading`s (`src/lib/weather/sky.ts`), and list it in `SOURCES`. The scene only ever sees a `Reading`.
+The home page itself always shows `nyc`, and the street art is New York only.
 
 To see any other sky, open `/?weather=snow&time=night`. Weather: `clear partly cloudy drizzle rain storm snow blizzard
 sleet windy fog`. Time: `day sunset night`. The art comes from `pipeline/build_weather_art.py public/art`, which reads

@@ -5,8 +5,9 @@ import { Globe } from "@/components/art";
 import { LiveScene } from "@/components/LiveScene";
 import { Scene, SUNNY } from "@/components/Scene";
 import { Street } from "@/components/Street";
-import { previewSky } from "@/lib/weather";
-import { currentSky } from "@/lib/weather.server";
+import { REGIONS } from "@/lib/region";
+import { currentSky } from "@/lib/weather/current.server";
+import { previewSky } from "@/lib/weather/sky";
 
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
@@ -27,7 +28,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
 async function Outside({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   await connection();
   const preview = previewSky(await searchParams);
-  return <LiveScene key={preview?.label} initial={preview ?? (await currentSky())} live={!preview} />;
+  return <LiveScene key={preview?.label} region={REGIONS.nyc.id} initial={preview ?? (await currentSky(REGIONS.nyc))} live={!preview} />;
 }
 
 function Entrance({ href, globe, awning, title, body, cta, stop }: { href: string; globe: "green" | "red"; awning: string; title: string; body: string; cta: string; stop?: boolean }) {

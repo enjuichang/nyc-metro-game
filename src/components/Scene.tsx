@@ -1,4 +1,4 @@
-import type { Sky } from "@/lib/weather";
+import type { Sky } from "@/lib/weather/sky";
 import { Sprite } from "./art";
 import "./scene.css";
 
