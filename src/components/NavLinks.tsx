@@ -11,7 +11,7 @@ export function NavLinks() {
     <div className="flex gap-0.5 font-bold sm:gap-2">
       {LINKS.map(([href, label]) => {
         const on = path.startsWith(href);
-        return <Link key={href} href={href} aria-current={on ? "page" : undefined} className={`rounded-md border-2 px-2 pb-0.5 pt-1 sm:px-3 ${on ? "border-ink bg-go text-white" : "border-transparent hover:border-ink"}`}>{label}</Link>;
+        return <Link key={href} href={href} aria-current={on ? "page" : undefined} className={`border-[3px] px-2 py-0.5 sm:px-3 ${on ? "border-ink bg-go text-white" : "border-transparent hover:border-ink"}`}>{label}</Link>;
       })}
     </div>
   );

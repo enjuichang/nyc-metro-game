@@ -5,6 +5,7 @@ import type { DuelView } from "@/lib/duel/service";
 import { getComplexes, getRegion } from "@/lib/region";
 import type { ComplexSummary } from "@/lib/types";
 import { Pigeon, Rat, Signal, TickerTape } from "./art";
+import { Street } from "./Street";
 import { GameShell, GameStage, GuessMap, GuessRow, LineStrip } from "./GameStage";
 import { GuessBox } from "./GuessBox";
 import { HintCard } from "./HintCard";
@@ -98,7 +99,7 @@ export function DuelMatch({ id }: { id: string }) {
       <Notice>
         <p className="font-bold">Send this code to your opponent</p>
         <div className="mt-3 flex justify-center gap-1.5" aria-label={`Code ${v.code}`}>
-          {[...(v.code ?? "")].map((ch, i) => <span key={i} aria-hidden className="w-11 rounded-lg border-[3px] border-ink bg-go pt-1 text-center font-display text-4xl text-white">{ch}</span>)}
+          {[...(v.code ?? "")].map((ch, i) => <span key={i} aria-hidden className="w-11 border-[3px] border-ink bg-go text-center font-display text-4xl text-white">{ch}</span>)}
         </div>
         <button className="btn mt-5" onClick={async () => { await navigator.clipboard.writeText(`Duel me on Next Stop: ${location.origin}/duel?code=${v.code} (code ${v.code})`); setCopied(true); }}>{copied ? "Copied!" : "Copy invite"}</button>
         <p className="mt-4 text-muted">The match starts as soon as they join.</p>
@@ -165,13 +166,13 @@ export function DuelMatch({ id }: { id: string }) {
             )}
             {err && <p className="panel px-3 py-2 font-bold text-stop" role="alert">{err}</p>}
             {!mapOpen && (r.myGuesses.length > 0 || r.opponentWrong > 0 || r.opponentSolved) && (
-              <ol className="panel overflow-hidden">
+              <div className="panel"><ol className="lg:max-h-[min(26rem,45vh)] lg:overflow-y-auto">
                 {r.myGuesses.map((g, i) => (
                   <GuessRow key={i} correct={g.correct} name={g.name}>{g.correct ? "That's the one!" : `${g.distanceKm.toFixed(1)} km away, −${g.penalty} points`}</GuessRow>
                 ))}
                 {r.opponentWrong > 0 && <GuessRow correct={false} name="Opponent">{r.opponentWrong} wrong guess{r.opponentWrong > 1 ? "es" : ""}</GuessRow>}
                 {r.opponentSolved && <GuessRow correct name="Opponent">Solved it</GuessRow>}
-              </ol>
+              </ol></div>
             )}
           </>
         }
@@ -182,9 +183,9 @@ export function DuelMatch({ id }: { id: string }) {
 
 function Notice({ children }: { children: React.ReactNode }) {
   return (
-    <div className="street-scene flex flex-1 flex-col items-center px-4 pb-72 pt-14">
+    <Street className="pb-72 pt-14">
       <div className="panel w-full max-w-md p-6 text-center">{children}</div>
-    </div>
+    </Street>
   );
 }
 
@@ -193,14 +194,14 @@ function Player({ name, points, label, art, right }: { name: string; points: num
   const pct = Math.max(0, Math.min(100, (points / 5000) * 100));
   return (
     <div className={`flex min-w-0 items-center gap-3 ${right ? "flex-row-reverse text-right" : ""}`}>
-      <span className={`hidden h-14 w-14 shrink-0 overflow-hidden rounded-full border-[3px] border-ink px-1 pt-1.5 sm:block ${right ? "bg-[#ffb7a8]" : "bg-[#bfe9c9]"}`}>{art}</span>
+      <span className={`hidden h-[58px] w-[58px] shrink-0 border-[3px] border-ink sm:block ${right ? "bg-[#ffb7a8]" : "bg-[#bfe9c9]"}`}>{art}</span>
       <div className="min-w-0 flex-1">
         <div className={`flex items-baseline justify-between gap-2 ${right ? "flex-row-reverse" : ""}`}>
           <span className="truncate font-bold"><span className="sr-only">{label}: </span>{name}</span>
           <span className="font-display text-xl sm:text-2xl">{points.toLocaleString("en-US")}</span>
         </div>
-        <div className={`flex h-5 border-[3px] border-ink bg-white ${right ? "justify-end" : ""}`}>
-          <div className={`transition-[width] duration-700 ease-out motion-reduce:transition-none ${pct > 50 ? "bg-[#39c46d]" : pct > 20 ? "bg-taxi" : "bg-stop"}`} style={{ width: `${pct}%` }} />
+        <div className={`bar h-6 !flex ${right ? "justify-end" : ""}`}>
+          <div className={`transition-[width] duration-700 ease-out motion-reduce:transition-none ${pct > 50 ? "bg-[#3fd06c]" : pct > 20 ? "bg-taxi" : "bg-stop"}`} style={{ width: `${pct}%` }} />
         </div>
       </div>
     </div>
@@ -229,7 +230,7 @@ function Reveal({ v, complexes, center, nextIn }: { v: DuelView; complexes: Comp
               <h1 className="text-4xl">{winnerText}</h1>
               {forfeitText && <p className="mt-1">{forfeitText}</p>}
               {v.ratings?.filter((r) => r.seat === v.mySeat).map((r) => (
-                <p key={r.seat} className="mt-1">Rating {r.before} → <span className="font-bold">{r.after}</span> ({r.after >= r.before ? "+" : ""}{r.after - r.before})</p>
+                <p key={r.seat} className="mt-1">Rating {r.before} to <span className="font-bold">{r.after}</span> ({r.after >= r.before ? "+" : ""}{r.after - r.before})</p>
               ))}
               {v.mode === "quick" && !v.ratings && <p className="mt-1 text-sm">Sign in on both sides to make quick matches count for ratings.</p>}
               <Link href="/duel" className="btn btn-plain mt-3">Play again</Link>

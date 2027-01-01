@@ -68,7 +68,7 @@ export function StationSearch({ complexes, onPick, disabled, exclude = [] }: { c
         className="field text-lg disabled:opacity-60"
       />
       {open && results.length > 0 && (
-        <ul id="station-results" role="listbox" className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-[10px] border-[3px] border-ink bg-card shadow-[0_5px_0_var(--ink)]">
+        <ul id="station-results" role="listbox" className="absolute z-20 mt-1 max-h-72 w-full overflow-auto border-[3px] border-ink bg-card shadow-[0_6px_rgb(27_33_71/0.35)]">
           {results.map((c, i) => (
             <li
               key={c.id}
@@ -80,7 +80,7 @@ export function StationSearch({ complexes, onPick, disabled, exclude = [] }: { c
             >
               <span>
                 <span className="font-bold">{c.name}</span>
-                <span className="ml-2 text-xs">{c.borough}</span>
+                <span className="ml-2 text-sm">{c.borough}</span>
               </span>
               <LineMarkers ids={c.lines} size={20} />
             </li>

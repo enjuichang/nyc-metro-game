@@ -66,7 +66,7 @@ npm run build:enrich   # writes census, election_2024 and ridership into feature
 
 ## Rebuilding the map and artwork
 
-`public/maps/nyc.json` (the drawn base map) and `public/art/street.svg` (the street scene) are generated and checked in.
+`public/maps/nyc.json` (the drawn base map) and `public/art/*.png` (the pixel art) are generated and checked in.
 The commands are at the top of `pipeline/build_map.py` and `pipeline/build_art.py`. Colors, type and components follow
 doc 13 (visual redesign); the tokens live in `src/app/globals.css`.
 

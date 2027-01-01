@@ -2,6 +2,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Pigeon, Rat } from "./art";
+import { Street } from "./Street";
 
 const ERR: Record<string, string> = { not_found: "No match with that code.", match_full: "That match already has two players.", bad_request: "Check the code and your name." };
 
@@ -59,7 +60,7 @@ export function DuelLobby() {
   };
 
   return (
-    <div className="street-scene flex flex-1 flex-col items-center px-4 pb-72 pt-8">
+    <Street className="pb-72 pt-8">
       <div className="flex items-end gap-4">
         <Pigeon className="h-20 w-20" />
         <h1 className="outlined pb-2 text-6xl leading-none sm:text-7xl">Duel</h1>
@@ -99,6 +100,6 @@ export function DuelLobby() {
           {error && <p className="mt-4 font-bold text-stop" role="alert">{error}</p>}
         </div>
       </div>
-    </div>
+    </Street>
   );
 }

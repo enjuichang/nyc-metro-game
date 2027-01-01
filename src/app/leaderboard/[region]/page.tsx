@@ -35,7 +35,7 @@ async function Leaderboard({ params }: { params: PageProps<"/leaderboard/[region
 
 async function Board({ region }: { region: string }) {
   const admin = adminClient();
-  if (!admin) return <p className="mt-4 rounded-md bg-paper p-3">The leaderboard turns on once Supabase is connected.</p>;
+  if (!admin) return <p className="mt-4 border-2 border-[#e9c98b] bg-white p-3">The leaderboard turns on once Supabase is connected.</p>;
   const date = regionToday(region);
   const jar = await cookies();
   const mine = verify(jar.get(cookieName(region))?.value);

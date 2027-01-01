@@ -125,7 +125,7 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
               {error && <p className="text-sm font-bold text-stop" role="alert">{error}</p>}
               <div className="flex items-center justify-between gap-3 text-sm font-bold">
                 <span className="flex items-center gap-1.5">
-                  {Array.from({ length: view.maxAttempts }, (_, i) => <Token key={i} spent={i >= view.maxAttempts - view.guesses.length} className="h-7 w-7" />)}
+                  {Array.from({ length: view.maxAttempts }, (_, i) => <Token key={i} spent={i >= view.maxAttempts - view.guesses.length} className="h-8 w-8" />)}
                   <span className="ml-1 max-sm:sr-only">{view.maxAttempts - view.guesses.length} {view.maxAttempts - view.guesses.length === 1 ? "guess" : "guesses"} left</span>
                 </span>
                 {!mapOpen && <button className="btn btn-plain whitespace-nowrap !text-base lg:hidden" onClick={() => setMapOpen(true)}>Pick on the map</button>}
@@ -179,7 +179,7 @@ function ResultPanel({ r }: { r: DailyResult }) {
             <div>
               <div className="font-display text-6xl leading-none">{shown.toLocaleString("en-US")}</div>
               <div className="mt-1 text-sm text-muted">out of 5,000</div>
-              <span className="mt-1.5 block h-4 w-44 border-2 border-ink bg-white"><span className="block h-full bg-taxi" style={{ width: `${(shown / 5000) * 100}%` }} /></span>
+              <span className="mt-1.5 bar h-5 w-44"><span className="bg-taxi" style={{ width: `${(shown / 5000) * 100}%` }} /></span>
             </div>
             <button onClick={share} className="btn">{copied ? "Copied!" : "Share"}</button>
           </div>

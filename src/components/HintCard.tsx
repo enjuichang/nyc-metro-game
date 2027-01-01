@@ -1,33 +1,34 @@
 import type { HintCategory, HintPayload } from "@/lib/types";
+import { Sprite } from "./art";
 import { LineMarkers } from "./LineMarker";
 
-const CATEGORY: Record<HintCategory, { label: string; color: string }> = {
-  demographic: { label: "Who lives here", color: "#c63a86" },
-  civic: { label: "Civic life", color: "#1c62c4" },
-  socioeconomic: { label: "Work and money", color: "#0b7a4b" },
-  transit_stats: { label: "By the numbers", color: "#d93a22" },
-  transit_structure: { label: "On the line", color: "#6d45c4" },
-  built_env: { label: "On the street", color: "#c2660a" },
-  visual: { label: "Take a look", color: "#0b7f95" },
-  giveaway: { label: "Giveaway", color: "#16294d" },
+const CATEGORY: Record<HintCategory, { label: string; color: string; face: string }> = {
+  demographic: { label: "Who lives here", color: "#c63a86", face: "neighbor" },
+  civic: { label: "Civic life", color: "#1c62c4", face: "pollworker" },
+  socioeconomic: { label: "Work and money", color: "#0b7a4b", face: "vendor" },
+  transit_stats: { label: "By the numbers", color: "#d93a22", face: "cat" },
+  transit_structure: { label: "On the line", color: "#6d45c4", face: "conductor" },
+  built_env: { label: "On the street", color: "#c2660a", face: "builder" },
+  visual: { label: "Take a look", color: "#0b7f95", face: "tourist" },
+  giveaway: { label: "Giveaway", color: "#1b2147", face: "cabbie" },
 };
 
-/** A clue, hung under a shop awning striped in its category's color. */
+/** A clue in a dialogue box. Each category is told by its own New Yorker. */
 export function HintCard({ hint, step, showExplain = false, compact = false }: { hint: HintPayload; step: number; showExplain?: boolean; compact?: boolean }) {
   const cat = CATEGORY[hint.category];
   return (
-    <article className="panel drop-in overflow-hidden" style={{ "--a": cat.color } as React.CSSProperties}>
-      <div aria-hidden className={compact ? "h-3 border-b-[3px] border-ink bg-(--a)" : "awning"} />
-      <div className="px-4 pb-4 pt-2.5">
-        <header>
-          <p className="text-sm font-bold" style={{ color: cat.color }}>Hint {step}: {cat.label}</p>
-          <h3 className={`leading-tight ${compact ? "text-lg" : "text-2xl"}`}>{hint.title}</h3>
-        </header>
-        <div className="mt-3">
-          <HintBody hint={hint} />
+    <article className="panel drop-in overflow-hidden p-1.5" style={{ "--a": cat.color } as React.CSSProperties}>
+      <header className="flex items-stretch gap-3 p-2 pb-0">
+        <Sprite name={`npc-${cat.face}`} className={`box-content shrink-0 border-[3px] border-ink ${compact ? "h-10 w-10" : "h-20 w-20"}`} />
+        <div className="min-w-0 flex-1">
+          <p className="inline-block border-[3px] border-ink bg-(--a) px-2 text-base font-semibold text-white">Hint {step}: {cat.label}</p>
+          <h3 className={`mt-1.5 leading-none ${compact ? "text-lg" : "text-2xl"}`}>{hint.title}</h3>
         </div>
-        <footer className="mt-3 text-xs text-muted">Source: {hint.source}</footer>
-        {showExplain && <p className="mt-2 rounded-md bg-paper p-2.5 text-sm"><span className="font-bold">Why this hint? </span>{hint.explain}</p>}
+      </header>
+      <div className="px-2 pb-3 pt-3">
+        <HintBody hint={hint} />
+        <footer className="mt-3 text-sm text-muted">Source: {hint.source}</footer>
+        {showExplain && <p className="mt-2 border-2 border-[#e9c98b] bg-white p-2.5"><span className="font-bold">Why this hint? </span>{hint.explain}</p>}
       </div>
     </article>
   );
@@ -40,9 +41,9 @@ function HintBody({ hint }: { hint: HintPayload }) {
       return (
         <dl className="grid gap-2 sm:grid-cols-2">
           {r.items.map((i) => (
-            <div key={i.label} className="rounded-md border-2 border-ink bg-paper px-3 py-2 sm:odd:last:col-span-2">
+            <div key={i.label} className="border-[3px] border-ink bg-white px-3 py-2 sm:odd:last:col-span-2">
               <dt className="text-sm leading-tight text-muted">{i.label}</dt>
-              <dd className="mt-1 font-display text-2xl leading-tight">{i.value}</dd>
+              <dd className="mt-1 font-display text-2xl font-bold leading-tight">{i.value}</dd>
             </div>
           ))}
         </dl>
@@ -52,10 +53,10 @@ function HintBody({ hint }: { hint: HintPayload }) {
       return (
         <ul className="space-y-2">
           {r.items.map((i) => (
-            <li key={i.label} className="grid grid-cols-[6rem_1fr_auto] items-center gap-x-3 text-sm sm:grid-cols-[7.5rem_1fr_auto]">
+            <li key={i.label} className="grid grid-cols-[6rem_1fr_auto] items-center gap-x-3 sm:grid-cols-[7.5rem_1fr_auto]">
               <span className="font-bold">{i.label}</span>
-              <span className="h-5 rounded-[4px] border-2 border-ink bg-white">
-                <span className="block h-full bg-(--a)" style={{ width: `${(i.value / max) * 100}%` }} />
+              <span className="bar h-6">
+                <span className="bg-(--a)" style={{ width: `${(i.value / max) * 100}%` }} />
               </span>
               <span className="min-w-16 text-right">{i.display}</span>
             </li>
@@ -83,7 +84,7 @@ function LineChart({ series, xLabels }: { series: { label: string; values: numbe
   const n = xLabels.length;
   const x = (i: number) => P.l + (i / (n - 1)) * (W - P.l - P.r);
   const y = (v: number) => H - P.b - (v / max) * (H - P.t - P.b);
-  const COLORS = ["var(--a)", "#16294d"];
+  const COLORS = ["var(--a)", "#1b2147"];
   const paths = series.map((s) => s.values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(""));
   const area = `${paths[0]}L${x(n - 1)},${H - P.b}L${x(0)},${H - P.b}Z`;
   const fmt = (v: number) => Math.round(v).toLocaleString("en-US");
@@ -93,16 +94,16 @@ function LineChart({ series, xLabels }: { series: { label: string; values: numbe
         {[0, 0.5, 1].map((f) => (
           <g key={f}>
             <line x1={P.l} x2={W - P.r} y1={y(max * f)} y2={y(max * f)} stroke="var(--line)" />
-            <text x={P.l - 4} y={y(max * f) + 4} fontSize="12" textAnchor="end" fill="var(--muted)">{max * f >= 10000 ? `${Math.round((max * f) / 1000)}k` : fmt(max * f)}</text>
+            <text x={P.l - 4} y={y(max * f) + 4} fontSize="15" textAnchor="end" fill="var(--muted)">{max * f >= 10000 ? `${Math.round((max * f) / 1000)}k` : fmt(max * f)}</text>
           </g>
         ))}
         {series.length === 1 && <path d={area} fill={COLORS[0]} opacity="0.22" />}
         {paths.map((d, k) => (
           <path key={k} d={d} fill="none" stroke={COLORS[k % COLORS.length]} strokeWidth="3.5" strokeLinejoin="round" strokeDasharray={k ? "6 4" : undefined} />
         ))}
-        {xLabels.map((l, i) => (i % 3 === 0 ? <text key={i} x={x(i)} y={H - 6} fontSize="12" textAnchor="middle" fill="var(--muted)">{l}</text> : null))}
+        {xLabels.map((l, i) => (i % 3 === 0 ? <text key={i} x={x(i)} y={H - 6} fontSize="15" textAnchor="middle" fill="var(--muted)">{l}</text> : null))}
       </svg>
-      <figcaption className="flex flex-wrap gap-x-4 text-xs text-muted">
+      <figcaption className="flex flex-wrap gap-x-4 text-sm text-muted">
         {series.map((s, k) => (
           <span key={s.label} className="inline-flex items-center gap-1">
             {series.length > 1 && <span className="inline-block h-0.5 w-4" style={{ background: COLORS[k % COLORS.length] }} />}
@@ -110,7 +111,7 @@ function LineChart({ series, xLabels }: { series: { label: string; values: numbe
           </span>
         ))}
       </figcaption>
-      <details className="mt-1 text-xs">
+      <details className="mt-1 text-sm">
         <summary className="cursor-pointer text-muted">Show as a table</summary>
         <table className="mt-1 w-full">
           {series.length > 1 && (

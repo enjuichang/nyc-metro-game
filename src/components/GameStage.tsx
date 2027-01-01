@@ -5,7 +5,7 @@ import { Direction, Signal, Train } from "./art";
 
 export const GuessMap = dynamic(() => import("./GuessMap").then((m) => m.GuessMap), {
   ssr: false,
-  loading: () => <div className="h-full w-full bg-[#8fd3f4]" />,
+  loading: () => <div className="h-full w-full bg-sky" />,
 });
 
 /**
@@ -23,7 +23,7 @@ export function GameStage({ map, left, right, mapOpen = false, onCloseMap, mapIn
 }) {
   return (
     <div className="relative flex flex-1 flex-col gap-4 p-4 lg:block lg:min-h-0 lg:overflow-hidden lg:p-0">
-      <div className={`${mapOpen ? "fixed inset-0 z-40" : mapInFlow ? "h-72 overflow-hidden rounded-[10px] border-[3px] border-ink" : "hidden"} lg:absolute lg:inset-0 lg:z-0 lg:block lg:h-auto lg:rounded-none lg:border-0`}>
+      <div className={`${mapOpen ? "fixed inset-0 z-40" : mapInFlow ? "h-72 overflow-hidden border-[3px] border-ink" : "hidden"} lg:absolute lg:inset-0 lg:z-0 lg:block lg:h-auto lg:border-0`}>
         {map}
         {mapOpen && <button onClick={onCloseMap} className="btn btn-plain absolute left-3 top-3 lg:hidden">Back to hints</button>}
       </div>
@@ -37,10 +37,10 @@ export function GameStage({ map, left, right, mapOpen = false, onCloseMap, mapIn
 export function LineStrip({ total, reached, viewing, onView }: { total: number; reached: number; viewing: number; onView: (step: number) => void }) {
   const pct = (n: number) => `${((n - 0.5) / total) * 100}%`;
   return (
-    <nav aria-label={`Hint ${reached} of ${total}`} className="relative min-w-0 flex-1 pt-6">
-      <span aria-hidden className="absolute top-[2.35rem] h-2 -translate-y-1/2 rounded-full bg-line" style={{ left: pct(1), right: pct(1) }} />
-      <span aria-hidden className="absolute top-[2.35rem] h-2 -translate-y-1/2 bg-ink" style={{ left: pct(1), width: `${((reached - 1) / total) * 100}%` }} />
-      <span aria-hidden className="absolute top-0 -translate-x-1/2 transition-[left] duration-500 motion-reduce:transition-none" style={{ left: pct(reached) }}><Train className="h-6 w-10" /></span>
+    <nav aria-label={`Hint ${reached} of ${total}`} className="relative min-w-0 flex-1 pt-9">
+      <span aria-hidden className="absolute top-[3.15rem] h-2 -translate-y-1/2 bg-line" style={{ left: pct(1), right: pct(1) }} />
+      <span aria-hidden className="absolute top-[3.15rem] h-2 -translate-y-1/2 bg-ink" style={{ left: pct(1), width: `${((reached - 1) / total) * 100}%` }} />
+      <span aria-hidden className="absolute top-0 -translate-x-1/2 transition-[left] duration-500 motion-reduce:transition-none" style={{ left: pct(reached) }}><Train className="h-[34px] w-[60px]" /></span>
       <ol className="relative grid" style={{ gridTemplateColumns: `repeat(${total}, 1fr)` }}>
         {Array.from({ length: total }, (_, i) => i + 1).map((n) => (
           <li key={n} className="flex justify-center">
@@ -49,7 +49,7 @@ export function LineStrip({ total, reached, viewing, onView }: { total: number; 
               disabled={n > reached}
               aria-label={n > reached ? `Hint ${n}, not reached` : `Show hint ${n}`}
               aria-current={n === viewing ? "step" : undefined}
-              className={`h-7 w-7 rounded-full border-[3px] pt-0.5 font-display text-sm leading-none ${n > reached ? "border-[#9fb0cc] bg-white text-muted" : n === viewing ? "border-ink bg-taxi" : "border-ink bg-white"}`}
+              className={`h-7 w-7 border-[3px] font-display text-base font-bold leading-none ${n > reached ? "border-[#9fb0cc] bg-white text-muted" : n === viewing ? "border-ink bg-taxi" : "border-ink bg-white"}`}
             >
               {n}
             </button>
@@ -72,7 +72,7 @@ export function GameShell({ hud, children }: { hud: React.ReactNode; children: R
 
 /** The bar under the header that carries progress, scores and timers. */
 function Hud({ children }: { children: React.ReactNode }) {
-  return <div className="border-b-[3px] border-ink bg-card px-4 py-2 lg:px-5">{children}</div>;
+  return <div className="border-b-[3px] border-ink bg-paper px-4 py-2 lg:px-5">{children}</div>;
 }
 
 /** One guess with a WALK or DON'T WALK signal. */
