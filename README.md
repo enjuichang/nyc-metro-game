@@ -16,7 +16,9 @@ The daily game works with no database: guest attempts are kept in a signed, http
 
 1. Create a project at supabase.com.
 2. Run `supabase/migrations/*.sql`, then `supabase/seed.sql` (SQL editor, or `supabase db push` with the CLI). PostGIS is enabled by the migration.
-3. Authentication → Providers: turn on Email, and Google (needs a Google Cloud OAuth client; redirect URI is `https://<project>.supabase.co/auth/v1/callback`).
+3. Authentication → Sign In / Providers: turn on Email, Google and Facebook. Google needs a web OAuth client from Google Cloud and
+   Facebook needs an app from developers.facebook.com. The redirect URI for both is `https://<project>.supabase.co/auth/v1/callback`.
+   The login page only shows the social buttons that are turned on here.
 4. Authentication → URL configuration: add `http://localhost:3000/auth/callback` and your production `/auth/callback` URL.
 5. Put the project URL, publishable key and secret key in `.env.local` (see `.env.example`).
 
