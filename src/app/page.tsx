@@ -1,10 +1,16 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { connection } from "next/server";
 import { Globe } from "@/components/art";
+import { LiveScene } from "@/components/LiveScene";
+import { Scene, SUNNY } from "@/components/Scene";
 import { Street } from "@/components/Street";
+import { previewSky } from "@/lib/weather";
+import { currentSky } from "@/lib/weather.server";
 
-export default function Home() {
+export default function Home({ searchParams }: PageProps<"/">) {
   return (
-    <Street className="min-h-[max(50rem,calc(100dvh-8.5rem))] pb-64 pt-8 sm:pt-10">
+    <Street scene={<Suspense fallback={<Scene sky={SUNNY} />}><Outside searchParams={searchParams} /></Suspense>} className="min-h-[max(50rem,calc(100dvh-8.5rem))] pb-64 pt-8 sm:pt-10">
       <h1 className="outlined text-center text-[clamp(2.6rem,8vw,5.5rem)] leading-[0.95] text-balance">Which station is it?</h1>
       <p className="mt-4 max-w-xl text-center text-xl font-semibold leading-snug">
         One mystery subway station a day. Clues go from hard to easy, and the fewer you need, the more you score.
@@ -15,6 +21,13 @@ export default function Home() {
       </div>
     </Street>
   );
+}
+
+/** The weather and daylight in New York right now. `/?weather=snow&time=night` shows any other combination. */
+async function Outside({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
+  await connection();
+  const preview = previewSky(await searchParams);
+  return <LiveScene key={preview?.label} initial={preview ?? (await currentSky())} live={!preview} />;
 }
 
 function Entrance({ href, globe, awning, title, body, cta, stop }: { href: string; globe: "green" | "red"; awning: string; title: string; body: string; cta: string; stop?: boolean }) {

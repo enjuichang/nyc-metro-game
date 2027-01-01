@@ -36,6 +36,17 @@ Set `DUEL_STAGE_SEC=3` in `.env.local` to shorten stages while testing.
 Signed-in players' daily progress is stored server-side (`daily_session`), so clearing cookies can't restart a day.
 Guests keep theirs in a signed cookie and never appear on the leaderboard.
 
+## Weather on the home page
+
+The street on `/` shows New York's real weather and time of day. The server reads the latest National Weather Service
+observation for Central Park (no API key, free for any use), falls back to LaGuardia and JFK, and shares one reading
+between all visitors for about five minutes. Sunrise and sunset are computed from the date. If no fresh reading is
+available, only the time of day changes. The server needs to reach `api.weather.gov`.
+
+To see any other sky, open `/?weather=snow&time=night`. Weather: `clear partly cloudy drizzle rain storm snow blizzard
+sleet windy fog`. Time: `day sunset night`. The art comes from `pipeline/build_weather_art.py public/art`, which reads
+`street.png`, so rerun it after changing the street (needs Pillow).
+
 ## Layout
 
 | Path | What |

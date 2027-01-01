@@ -10,6 +10,7 @@ export default function DataSources() {
         <li>2024 presidential vote: NYC Board of Elections results by election district, with election district boundaries from NYC Department of City Planning, weighted the same way.</li>
         <li>Riders entering each station: MTA Subway Hourly Ridership, data.ny.gov (State of New York open data), averaged over the latest 12 months.</li>
         <li>Base map: drawn for this game. Shoreline, parks and streets © OpenStreetMap contributors, © OpenMapTiles, by way of OpenFreeMap. Subway lines and borough shapes come from the MTA and NYC data above.</li>
+        <li>Weather on the home page: the latest reading from the National Weather Service station in Central Park, or from LaGuardia or JFK airport when Central Park has none. Day and night follow the sun in New York City. We never ask for or use your location.</li>
         <li>Fonts: Jersey 10 and Pixelify Sans, both under the SIL Open Font License.</li>
       </ul>
       <p className="mt-4 text-sm text-muted">Next Stop is not affiliated with or endorsed by the Metropolitan Transportation Authority. Route colors identify lines inside the game only.</p>
