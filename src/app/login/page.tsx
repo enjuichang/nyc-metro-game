@@ -12,7 +12,7 @@ export default function LoginPage() {
           <LoginForm />
         </Suspense>
       ) : (
-        <p className="mt-6 rounded-[12px] border border-line bg-card p-4 text-sm">Accounts aren&apos;t switched on yet. Add the Supabase keys to <code>.env.local</code> (see the README) to enable Google and email sign-in.</p>
+        <p className="mt-6 rounded-[12px] border border-line bg-card p-4 text-sm">Accounts aren&apos;t switched on yet. Add the Supabase keys to <code>.env.local</code> (see the README) to enable sign-in.</p>
       )}
     </div>
   );
