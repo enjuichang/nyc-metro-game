@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Page } from "@/components/Page";
 import { LoginForm } from "@/components/LoginForm";
 import { supabaseEnabled } from "@/lib/supabase/config";
+
+export const metadata: Metadata = { title: "Sign in · Next Stop" };
 
 export default function LoginPage() {
   return (

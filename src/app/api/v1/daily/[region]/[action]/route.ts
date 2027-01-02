@@ -7,10 +7,19 @@ import { GameError, guess, newAttempt, reveal, view } from "@/lib/engine";
 import { getRegion } from "@/lib/region";
 import { recordFinishedAttempt } from "@/lib/supabase/record";
 import { currentUserId, loadDailyState, loadDailyStates, saveDailyState } from "@/lib/supabase/session";
+import { serverError } from "@/lib/http";
 
 const Body = z.object({ complexId: z.string().max(40).optional(), date: z.iso.date().optional() }).optional();
 
 export async function POST(req: Request, ctx: RouteContext<"/api/v1/daily/[region]/[action]">) {
+  try {
+    return await play(req, ctx);
+  } catch (e) {
+    return serverError(e);
+  }
+}
+
+async function play(req: Request, ctx: RouteContext<"/api/v1/daily/[region]/[action]">) {
   const { region, action } = await ctx.params;
   if (!getRegion(region)) return Response.json({ error: "unknown_region" }, { status: 404 });
   const parsed = Body.safeParse(await req.json().catch(() => undefined));

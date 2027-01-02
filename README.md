@@ -22,6 +22,22 @@ The daily game works with no database: guest attempts are kept in a signed, http
 4. Authentication → URL configuration: add `http://localhost:3000/auth/callback` and your production `/auth/callback` URL.
 5. Put the project URL, publishable key and secret key in `.env.local` (see `.env.example`).
 
+## How a round goes
+
+Each of the 8 hints also cuts the map in half and keeps the half with the station: 423 stations, then about 211, 106,
+53, 26, 13, 7 and 4 (`src/lib/cut.ts`). A cut always falls halfway between the stations that are left, so where it falls says nothing
+about the answer. `src/lib/ladderPick.ts` lists what each step can show:
+
+| Step | Shows | Without a Google key |
+|---|---|---|
+| 1, 3, 5 | Street View, satellite, Street View turned a quarter | A transit, place or station fact |
+| 2 | Who lives, earns, commutes or votes here, or riders by hour | same |
+| 4 | What's on the blocks, the skyline, or the station's rhythm | same |
+| 6 | Landmarks nearby, by name | same |
+| 7, 8 | The lines, then the next stops | same |
+
+If a photo can't be loaded, for example because the day's Google limit is used up, the step shows a fact instead.
+
 ## Archive
 
 `/archive/nyc` lists today's puzzle and the past 7 days (`ARCHIVE_DAYS` in `src/lib/archive.ts`), all playable. The oldest
@@ -36,6 +52,7 @@ Both are optional: without `GOOGLE_MAPS_API_KEY` the ladder uses the other hints
 1. In a Google Cloud project with billing on, enable **Street View Static API** and **Maps Static API**.
 2. Create an API key, restrict it to those two APIs, and put it in `GOOGLE_MAPS_API_KEY`. It stays on the server.
 3. Under APIs & Services → Quotas, set each API's daily request limit to 300, so a month stays under the 10,000 free images per API.
+   A full round uses 2 Street View images and 1 satellite image per player, so 300 a day covers about 150 full rounds.
 
 Rules from Google's terms that the code follows (`src/lib/imagery.ts`, `src/components/GoogleImagery.tsx`):
 images are fetched when a hint opens and never stored, cropped or altered, and a photo is never on screen together
@@ -91,7 +108,7 @@ sleet windy fog`. Time: `day sunset night`. The art comes from `pipeline/build_w
 | `pipeline/build_nyc.py` | Builds station complexes and hint features from MTA GTFS + NYC neighborhood boundaries |
 | `src/data/nyc/` | Pipeline output: `complexes.json` (public), `features.json` (server only), `routes.json`, `edges.json` |
 | `src/lib/hints/providers.ts` | One `HintProvider` per hint type (doc 05). Add a provider to add a hint |
-| `src/lib/ladder.ts`, `daily.ts`, `engine.ts` | Ladder builder, daily station picker, daily state machine |
+| `src/lib/ladder.ts`, `cut.ts`, `daily.ts`, `engine.ts` | Ladder builder, search area, daily station picker, daily state machine |
 | `src/lib/scoring.ts` | Daily and duel scoring (docs 02 §4, 03 §4), with tests |
 | `src/app/api/v1/daily/[region]/[action]` | `start`, `reveal`, `guess` |
 | `supabase/` | Schema, RLS and seed data |
@@ -112,6 +129,13 @@ npm run fetch:enrich   # ACS 5-year tables, 2020 tracts, MTA ridership, NYC BOE 
 npm run build:enrich   # writes census, election_2024 and ridership into features.json, plus enrich_meta.json
 ```
 
+What is around each station (shops, landmarks, skyline, tracks) comes from OpenStreetMap. Run this last, because it also adds to `features.json`:
+
+```bash
+pip install shapely mapbox-vector-tile
+python3 pipeline/build_places.py --data src/data/nyc
+```
+
 ## Rebuilding the map and artwork
 
 `public/maps/nyc.json` (the drawn base map) and `public/art/*.png` (the pixel art) are generated and checked in.
@@ -120,6 +144,6 @@ doc 13 (visual redesign); the tokens live in `src/app/globals.css`.
 
 ## Tests
 
-`npm test`
+`npm run check` runs everything: lint, type check and tests. Each also runs alone as `npm run lint`, `npm run typecheck` and `npm test`.
 
 Not affiliated with or endorsed by the MTA.

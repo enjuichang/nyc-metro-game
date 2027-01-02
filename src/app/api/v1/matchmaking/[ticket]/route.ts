@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { DuelError } from "@/lib/duel/engine";
 import { duelCookie, quickCancel, quickPoll, ticketCookie } from "@/lib/duel/service";
+import { serverError } from "@/lib/http";
 
 const opts = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 6 };
 
@@ -14,7 +15,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/v1/matchmaking/
     return Response.json({ ticket, matchId });
   } catch (e) {
     if (e instanceof DuelError) return Response.json({ error: e.code }, { status: 404 });
-    throw e;
+    return serverError(e);
   }
 }
 

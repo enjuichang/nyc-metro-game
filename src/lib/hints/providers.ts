@@ -1,7 +1,6 @@
 import "server-only";
-import { getEnrichMeta, type ComplexFeatures } from "../region.server";
+import { getEnrichMeta, shareBelow, type ComplexFeatures, type PlaceCount } from "../region.server";
 import { getComplexes, getRoutes } from "../region";
-import { bearingDeg, compass, distanceKm } from "../geo";
 import { IMAGE_SIZE, imageryEnabled, imageryToken, type ImageryKind } from "../imagery";
 import type { ComplexSummary, HintCategory, HintPayload } from "../types";
 
@@ -16,17 +15,11 @@ export type HintContext = {
 export type HintProvider = {
   id: string;
   category: HintCategory;
-  /** 1 = hardest … 8 = giveaway */
-  baseTier: number;
-  /** Always in the ladder when it has data */
-  pinned?: boolean;
   build: (ctx: HintContext) => HintPayload | null;
 };
 
 const GTFS = "MTA GTFS static schedule (weekday service)";
-const ANCHORS: Record<string, { name: string; lat: number; lon: number }> = {
-  nyc: { name: "Times Sq", lat: 40.7557, lon: -73.9871 },
-};
+const OSM = "© OpenStreetMap contributors, by way of OpenFreeMap";
 const hourLabel = (h: number) => (h === 0 ? "12a" : h < 12 ? `${h}a` : h === 12 ? "12p" : `${h - 12}p`);
 const fmtHeadway = (m: number | null) => (m == null ? "no trains" : m >= 10 ? `every ${Math.round(m)} min` : `every ${m.toFixed(1).replace(/\.0$/, "")} min`);
 const ordinal = (n: number) => {
@@ -56,11 +49,30 @@ const googleImage = (region: string, complexId: string, kind: ImageryKind, alt: 
   ...IMAGE_SIZE,
 });
 
+const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+const lateRiders = (hours: number[]) => sum(hours.slice(21)) + sum(hours.slice(0, 4));
+const clock = (h: number) => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
+const walk = (m: number) => (m < 120 ? "right outside" : `about a ${Math.max(2, Math.round(m / 80))}-minute walk`);
+/** Puts a number in context: where the station falls among all the others. */
+const than = (share: number) => (share >= 0.45 && share <= 0.55 ? "about average" : share > 0.5 ? `more than ${pct(Math.min(share, 0.99))} of stations` : `fewer than ${pct(Math.min(1 - share, 0.99))} of stations`);
+const TRACKS = { elevated: "above the street", open: "in the open, near street level", underground: "under the street" };
+const PLACE_LABELS: Record<PlaceCount, string> = {
+  restaurants: "Places to eat", cafes: "Cafés", bars: "Bars and clubs", bakeries: "Bakeries", laundries: "Laundries", groceries: "Delis and groceries",
+  salons: "Hair and nail salons", clothes: "Clothes shops", hotels: "Hotels", galleries: "Art galleries", theatres: "Theaters", worship: "Houses of worship",
+  playgrounds: "Playgrounds", basketball: "Basketball courts",
+};
+
+/** A Google image, when a key is set. */
+const photo = (id: string, kind: ImageryKind, title: string, alt: string, source: string, explain: string): HintProvider => ({
+  id,
+  category: "visual",
+  build: ({ region, complex }) => (imageryEnabled() ? { typeId: id, category: "visual", title, render: googleImage(region, complex.id, kind, alt), source, explain } : null),
+});
+
 export const PROVIDERS: HintProvider[] = [
   {
     id: "census.race_ethnicity",
     category: "demographic",
-    baseTier: 1,
     build: ({ region, features }) => {
       const c = features.census;
       if (!c) return null;
@@ -85,7 +97,6 @@ export const PROVIDERS: HintProvider[] = [
   {
     id: "census.income",
     category: "socioeconomic",
-    baseTier: 1.5,
     build: ({ region, features }) => {
       const m = features.census?.median_income;
       const city = getEnrichMeta(region)?.city.median_income;
@@ -112,7 +123,6 @@ export const PROVIDERS: HintProvider[] = [
   {
     id: "census.foreign_born",
     category: "demographic",
-    baseTier: 2,
     build: ({ region, features }) => {
       const f = features.census?.foreign_born;
       const city = getEnrichMeta(region)?.city.foreign_born;
@@ -136,7 +146,6 @@ export const PROVIDERS: HintProvider[] = [
   {
     id: "census.commute_mode",
     category: "socioeconomic",
-    baseTier: 2,
     build: ({ region, features }) => {
       const c = features.census?.commute;
       if (!c) return null;
@@ -161,7 +170,6 @@ export const PROVIDERS: HintProvider[] = [
   {
     id: "election.pres_2024",
     category: "civic",
-    baseTier: 2,
     build: ({ region, features }) => {
       const e = features.election_2024;
       if (!e) return null;
@@ -187,7 +195,6 @@ export const PROVIDERS: HintProvider[] = [
   {
     id: "service.hourly_curve",
     category: "transit_stats",
-    baseTier: 2,
     build: ({ features }) => {
       const v = features.hourly_trains;
       if (!v?.some((x) => x > 0)) return null;
@@ -206,7 +213,6 @@ export const PROVIDERS: HintProvider[] = [
   {
     id: "service.busyness_rank",
     category: "transit_stats",
-    baseTier: 3,
     build: ({ features, totalComplexes }) => ({
       typeId: "service.busyness_rank",
       category: "transit_stats",
@@ -225,7 +231,6 @@ export const PROVIDERS: HintProvider[] = [
   {
     id: "service.headways",
     category: "transit_stats",
-    baseTier: 3,
     build: ({ features }) => {
       const h = features.headway_min;
       if (h["8"] == null && h["13"] == null) return null;
@@ -247,7 +252,6 @@ export const PROVIDERS: HintProvider[] = [
   {
     id: "ridership.hourly_curve",
     category: "transit_stats",
-    baseTier: 3,
     build: ({ region, features }) => {
       const r = features.ridership;
       if (!r || !r.weekday.some((x) => x > 0)) return null;
@@ -273,7 +277,6 @@ export const PROVIDERS: HintProvider[] = [
   {
     id: "ridership.rank",
     category: "transit_stats",
-    baseTier: 3,
     build: ({ region, features }) => {
       const r = features.ridership;
       if (!r) return null;
@@ -298,7 +301,6 @@ export const PROVIDERS: HintProvider[] = [
   {
     id: "service.late_night",
     category: "transit_structure",
-    baseTier: 4,
     build: ({ features }) => {
       const n = features.routes_at_3am.length;
       const term = features.terminal_for.length;
@@ -321,7 +323,6 @@ export const PROVIDERS: HintProvider[] = [
   {
     id: "structure.complex",
     category: "transit_structure",
-    baseTier: 5,
     build: ({ complex, features }) => ({
       typeId: "structure.complex",
       category: "transit_structure",
@@ -339,94 +340,125 @@ export const PROVIDERS: HintProvider[] = [
     }),
   },
   {
-    id: "map.satellite",
+    id: "ridership.rhythm",
+    category: "transit_stats",
+    build: ({ region, features }) => {
+      const r = features.ridership;
+      const day = r ? sum(r.weekday) : 0;
+      if (!r || !day) return null;
+      const peak = r.weekday.indexOf(Math.max(...r.weekday));
+      const weekend = (f: ComplexFeatures) => (f.ridership && sum(f.ridership.weekday) ? sum(f.ridership.weekend) / sum(f.ridership.weekday) : null);
+      const late = (f: ComplexFeatures) => (f.ridership && sum(f.ridership.weekday) ? lateRiders(f.ridership.weekday) / sum(f.ridership.weekday) : null);
+      return {
+        typeId: "ridership.rhythm",
+        category: "transit_stats",
+        title: "The rhythm of the station",
+        render: {
+          kind: "stat_list",
+          items: [
+            { label: "Busiest hour on a weekday", value: `${clock(peak)} to ${clock((peak + 1) % 24)}` },
+            { label: `A weekend day, next to a weekday (${than(shareBelow(region, "weekend", weekend, weekend(features)!))})`, value: `${pct(weekend(features)!)} of the riders` },
+            { label: `Riders who enter between 9 PM and 4 AM (${than(shareBelow(region, "late", late, late(features)!))})`, value: pct(late(features)!) },
+          ],
+        },
+        source: ridershipSource(region),
+        explain: "A morning peak means people live here, and an evening peak means they work here. Lots of weekend and late-night riders point to shopping, sights or nightlife.",
+      };
+    },
+  },
+  {
+    id: "places.around",
     category: "built_env",
-    baseTier: 5.5,
-    pinned: true,
-    build: ({ region, complex }) => {
-      if (!imageryEnabled()) return null;
+    build: ({ region, features }) => {
+      const p = features.places;
+      if (!p) return null;
+      // The four counts that set this station apart most from the others
+      const items = (Object.keys(PLACE_LABELS) as PlaceCount[])
+        .map((k) => ({ k, n: p.counts[k], share: shareBelow(region, `places.${k}`, (f) => f.places?.counts[k], p.counts[k]) }))
+        .sort((a, b) => Math.abs(b.share - 0.5) - Math.abs(a.share - 0.5) || a.k.localeCompare(b.k))
+        .slice(0, 4);
       return {
-        typeId: "map.satellite",
+        typeId: "places.around",
         category: "built_env",
-        title: "The station from above",
-        render: googleImage(region, complex.id, "satellite", "Satellite image of the blocks around the station, without labels"),
-        source: "Google Maps",
-        explain: "The station is at the center of the picture. Street grids, rooftops, parks, water and elevated tracks all narrow down the part of the city.",
+        title: "On the blocks within a 5-minute walk",
+        render: { kind: "stat_list", items: items.map((i) => ({ label: `${PLACE_LABELS[i.k]} (${than(i.share)})`, value: String(i.n) })) },
+        source: OSM,
+        explain: "These four set the station apart most from the others. OpenStreetMap volunteers record the places, so some are missing.",
       };
     },
   },
   {
-    id: "photo.street_view",
-    category: "visual",
-    baseTier: 6,
-    pinned: true,
-    build: ({ region, complex }) => {
-      if (!imageryEnabled()) return null;
-      return {
-        typeId: "photo.street_view",
-        category: "visual",
-        title: "The street outside",
-        render: googleImage(region, complex.id, "street", "Street View photo taken near the station, looking away from it"),
-        source: "Google Maps Street View",
-        explain: "Taken from the street spot closest to the station, looking away from it so the station's own signs are less likely to be in the picture.",
-      };
-    },
-  },
-  {
-    id: "geo.from_anchor",
+    id: "places.skyline",
     category: "built_env",
-    baseTier: 6,
-    build: ({ region, complex }) => {
-      const a = ANCHORS[region];
-      if (!a) return null;
-      const d = distanceKm(a.lat, a.lon, complex.lat, complex.lon);
-      const dir = compass(bearingDeg(a.lat, a.lon, complex.lat, complex.lon));
-      const band = d < 1 ? "under 1 km" : d < 3 ? "1 to 3 km" : d < 6 ? "3 to 6 km" : d < 10 ? "6 to 10 km" : d < 15 ? "10 to 15 km" : "more than 15 km";
-      return {
-        typeId: "geo.from_anchor",
-        category: "built_env",
-        title: `Where it is, measured from ${a.name}`,
-        render: { kind: "stat_list", items: [{ label: "Straight-line distance", value: band }, { label: "Direction", value: dir }] },
-        source: "Station coordinates from MTA GTFS",
-        explain: `${a.name} is the center of the map for this hint. Distance is given as a band so it narrows things down without pinpointing the station.`,
-      };
-    },
-  },
-  {
-    id: "give.borough_neighborhood",
-    category: "giveaway",
-    baseTier: 7,
     build: ({ features }) => {
-      if (!features.borough) return null;
+      const p = features.places;
+      if (!p || !p.tallest_m || !p.tracks.length) return null;
+      const water = p.water_m == null ? "More than 800 m away" : p.water_m < 100 ? "Less than 100 m away" : `About ${Math.round(p.water_m / 100) * 100} m away`;
       return {
-        typeId: "give.borough_neighborhood",
-        category: "giveaway",
-        title: "Borough and neighborhood",
-        render: { kind: "stat_list", items: [{ label: "Borough", value: features.borough }, ...(features.neighborhood ? [{ label: "Neighborhood area", value: features.neighborhood }] : [])] },
-        source: "NYC Dept. of City Planning Neighborhood Tabulation Areas",
-        explain: "Neighborhood Tabulation Areas are the city's planning neighborhoods. Their names can differ from what locals call a place.",
+        typeId: "places.skyline",
+        category: "built_env",
+        title: "Up the stairs, or down them",
+        render: {
+          kind: "stat_list",
+          items: [
+            { label: "The tracks run", value: p.tracks.map((t) => TRACKS[t]).join(", and ") },
+            { label: "Tallest building within a 5-minute walk", value: `About ${Math.round(p.tallest_m / 10) * 10 || 10} m` },
+            { label: "Nearest pond, creek, river or bay", value: water },
+          ],
+        },
+        source: OSM,
+        explain: "Elevated tracks are common in the Bronx, Queens and Brooklyn and rare in Manhattan. A floor is about 3.5 m.",
       };
     },
   },
   {
-    id: "give.lines_adjacent",
-    category: "giveaway",
-    baseTier: 8,
-    build: ({ region, complex, features }) => {
-      const all = getComplexes(region);
-      const names = features.neighbors
-        .map((n) => {
-          const c = all.find((x) => x.id === n.id);
-          return c ? `${c.name} (${n.lines.map((l) => routeLabel(region, l)).join(", ")})` : null;
-        })
-        .filter(Boolean) as string[];
+    id: "places.landmarks",
+    category: "built_env",
+    build: ({ features }) => {
+      const marks = features.places?.landmarks ?? [];
+      if (!marks.length) return null;
       return {
-        typeId: "give.lines_adjacent",
+        typeId: "places.landmarks",
+        category: "built_env",
+        title: marks.length > 1 ? "Landmarks nearby" : "A landmark nearby",
+        render: { kind: "stat_list", items: marks.map((l) => ({ label: `${l.kind}, ${walk(l.m)}`, value: l.name })) },
+        source: OSM,
+        explain: "Places within 800 m of the station. Ones that share a name with the station are left out.",
+      };
+    },
+  },
+  photo("photo.street_view", "street", "The street outside", "Street View photo taken near the station, looking away from it", "Google Maps Street View", "Taken from the street spot closest to the station, looking away from it so the station's own signs are less likely to be in the picture."),
+  photo("map.satellite", "satellite", "The station from above", "Satellite image of the blocks around the station, without labels", "Google Maps", "The station is at the center of the picture. Street grids, rooftops, parks, water and elevated tracks all narrow down the part of the city."),
+  photo("photo.street_side", "street_side", "Same corner, turn your head", "Street View photo from the same spot as the first one, turned a quarter to the right", "Google Maps Street View", "Taken from the same spot as the first photo, a quarter turn to the right."),
+  {
+    id: "give.lines",
+    category: "giveaway",
+    build: ({ complex }) => ({
+      typeId: "give.lines",
+      category: "giveaway",
+      title: complex.lines.length > 1 ? "The lines that stop here" : "The line that stops here",
+      render: { kind: "markers", lines: complex.lines },
+      source: GTFS,
+      explain: "With the map cut down this far, the lines usually leave only a few stations.",
+    }),
+  },
+  {
+    id: "give.next_stops",
+    category: "giveaway",
+    build: ({ region, features }) => {
+      const all = getComplexes(region);
+      const items = features.neighbors.flatMap((n) => {
+        const c = all.find((x) => x.id === n.id);
+        return c ? [{ label: n.lines.map((l) => routeLabel(region, l)).join(", ") + " train", value: c.name }] : [];
+      });
+      if (!items.length) return null;
+      return {
+        typeId: "give.next_stops",
         category: "giveaway",
-        title: "Lines and next stops",
-        render: { kind: "markers", lines: complex.lines, caption: names.length ? `Next stops: ${names.join(" · ")}` : undefined },
+        title: items.length > 1 ? "One stop away" : "The only station one stop away",
+        render: { kind: "stat_list", items },
         source: GTFS,
-        explain: "The last hint names the lines and the neighboring stations, so every puzzle can be solved.",
+        explain: "The last hint names the neighboring stations, so every puzzle can be solved.",
       };
     },
   },

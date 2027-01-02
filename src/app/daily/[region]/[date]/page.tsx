@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { DailyGame } from "@/components/DailyGame";
 import { regionToday } from "@/lib/daily";
 import { getRegion } from "@/lib/region";
+
+export const metadata: Metadata = { title: "Past station · Next Stop" };
 
 /** One exact day's puzzle, reached from the archive. The API decides whether the day is still open. */
 export default function PastDailyPage({ params }: PageProps<"/daily/[region]/[date]">) {
