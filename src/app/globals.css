@@ -115,6 +115,7 @@ body {
   .outlined { font-family: var(--font-pixel), var(--font-display); color: #fff; text-shadow: 4px 0 var(--ink), -4px 0 var(--ink), 0 4px var(--ink), 0 -4px var(--ink), 4px 4px var(--ink), -4px 4px var(--ink), 4px -4px var(--ink), -4px -4px var(--ink), 0 9px var(--ink), 4px 9px var(--ink), -4px 9px var(--ink); }
 
   .sprite { display: inline-block; background-repeat: no-repeat; image-rendering: pixelated; }
+  .sprite-known { background-size: 400% 100%; animation: two-frames 0.8s steps(4, jump-none) infinite; }
   .sprite-idle { animation: two-frames 0.9s steps(2, jump-none) infinite; }
 
   /* The street, in scene pixels times a whole-number scale. */
@@ -141,6 +142,8 @@ body {
 .verdict { animation: verdict-in 280ms ease-out both; }
 @keyframes stamp { 0% { transform: scale(1.35); opacity: 0; } 65% { transform: scale(0.97); opacity: 1; } }
 .verdict-name { transform-origin: 20% 50%; animation: stamp 240ms ease-out 260ms both; }
+.known-in { animation: two-frames 0.8s steps(4, jump-none) infinite, stamp 240ms ease-out; }
+.verdict-known { animation: stamp 240ms ease-out 450ms both; }
 .verdict-facts li { animation: stamp 200ms ease-out both; }
 .verdict-facts li:nth-child(1) { animation-delay: 550ms; }
 .verdict-facts li:nth-child(2) { animation-delay: 700ms; }
@@ -152,6 +155,10 @@ body {
 @keyframes pin-shake { 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(2px); } }
 .pin-miss { animation: pin-drop 380ms ease-in both, pin-shake 380ms linear 420ms; }
 @keyframes pigeon-off { to { transform: translate(var(--away, 90px), -130px) scaleX(var(--flip, 1)); opacity: 0; } }
+/* What the picked station is known for, in a bubble over the pigeon. Phones show it in the guess box only, where there's room. */
+.station-bubble { position: absolute; bottom: calc(100% + 9px); left: 50%; margin-left: -22px; padding: 2px; border: 3px solid var(--ink); background: #fff; line-height: 0; animation: stamp 240ms ease-out both; }
+.station-bubble::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -6px; border: 6px solid transparent; border-top-color: var(--ink); }
+@media (max-width: 1023px) { .station-bubble { display: none; } }
 .pigeon-off { animation: two-frames 0.2s steps(2, jump-none) infinite, pigeon-off 650ms ease-in both !important; }
 @keyframes appear { from { opacity: 0; } }
 .map-pixels .map-name, .map-place > .sprite { animation: appear 220ms ease-out; }
@@ -162,7 +169,7 @@ body {
 @keyframes blink { 50% { opacity: 0.25; } }
 .blink { animation: blink 1s steps(1) infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .drop-in, .leave, .verdict, .verdict-name, .verdict-facts li, .token-spend, .pin-miss, .pigeon-off, .map-name, .map-place > .sprite, .pin-drop, .blink, .meter, .sprite-idle, .cloud, .cab { animation: none !important; }
+  .drop-in, .leave, .verdict, .verdict-name, .verdict-known, .verdict-facts li, .token-spend, .pin-miss, .pigeon-off, .map-name, .map-place > .sprite, .pin-drop, .blink, .meter, .sprite-idle, .sprite-known, .known-in, .station-bubble, .cloud, .cab { animation: none !important; }
   .cab { left: calc(90 * var(--s)) !important; }
   .tape { display: none; }
 }

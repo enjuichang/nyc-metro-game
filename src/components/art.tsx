@@ -1,3 +1,5 @@
+import { knownFor } from "@/lib/known";
+
 /** Pixel sprites used across the game. Drawn by pipeline/build_art.py, one image pixel per art pixel. */
 type P = { className?: string };
 
@@ -19,6 +21,25 @@ export const Train = ({ className }: P) => <Sprite name="train" className={class
 export const Globe = ({ color, className }: P & { color: "green" | "red" }) => <Sprite name={`globe-${color}`} className={className} />;
 /** An old brass subway token. One per guess you have left. */
 export const Token = ({ spent, className = "" }: P & { spent?: boolean }) => <Sprite name="token" className={`${className} ${spent ? "opacity-30 grayscale" : ""}`} />;
+
+/** The little moving picture of what a station is known for. `scale` is a whole number, so the pixels stay square. */
+export function StationIcon({ region = "nyc", id, scale = 1, className = "" }: P & { region?: string; id: string; scale?: number }) {
+  const known = knownFor(region, id);
+  if (!known) return null;
+  return <span aria-hidden className={`sprite sprite-known shrink-0 ${className}`} style={{ width: 34 * scale, height: 34 * scale, backgroundImage: `url(/art/known/${known.icon}.png)` }} />;
+}
+
+/** The icon with its line of text. Only for stations already guessed or revealed. */
+export function KnownFor({ region = "nyc", id, className = "" }: P & { region?: string; id: string }) {
+  const known = knownFor(region, id);
+  if (!known) return null;
+  return (
+    <div className={`flex items-center gap-3 border-[3px] border-ink bg-white px-2.5 py-1.5 ${className}`}>
+      <StationIcon region={region} id={id} scale={2} />
+      <p className="leading-tight"><span className="block text-sm text-muted">Known for</span><span className="font-bold">{known.text}</span></p>
+    </div>
+  );
+}
 
 /** A crosstown pedestrian signal: white walker while there's time, blinking orange hand when there isn't. */
 export function Signal({ go, seconds, className = "" }: { go: boolean; seconds?: number; className?: string }) {

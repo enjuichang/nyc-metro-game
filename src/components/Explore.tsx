@@ -3,6 +3,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { METRIC_GROUPS, NO_DATA, SHADES, binLabels, binOf, gridBins, meets, metricById, show, type ExploreData, type Filter, type Metric, type StatGrid } from "@/lib/explore";
 import type { ComplexSummary } from "@/lib/types";
+import { KnownFor } from "./art";
 import { LineMarkers } from "./LineMarker";
 import { StationSearch } from "./StationSearch";
 
@@ -185,6 +186,7 @@ function StationCard({ c, data, current, misses, onMetric, onClose }: { c: Compl
         <button onClick={onClose} aria-label="Close station" className="zoom-btn shrink-0">×</button>
       </div>
       <div className="mt-1"><LineMarkers ids={c.lines} /></div>
+      <KnownFor id={c.id} className="mt-2" />
       {misses && <p className="mt-1 text-sm font-bold text-stop">Doesn&apos;t match your filters</p>}
       <div tabIndex={0} role="group" aria-label={`Statistics for ${c.name}`} className="mt-2 min-h-0 overflow-y-auto border-[3px] border-ink bg-white">
         <table className="w-full text-base leading-tight">

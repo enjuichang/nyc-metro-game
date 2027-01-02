@@ -4,8 +4,8 @@
  */
 export const BEAT = {
   /** How long a verdict stays up. The player can skip it in the daily. */
-  miss: 2400,
-  hit: 1500,
+  miss: 3200,
+  hit: 2200,
   /** Duels run on the server's clock, so the verdict is short there. */
   duel: 1300,
   leave: 200,

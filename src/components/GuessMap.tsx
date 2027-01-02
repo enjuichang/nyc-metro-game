@@ -3,6 +3,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { GeoJSONSource, Map as MlMap, Marker } from "maplibre-gl";
 import { useEffect, useRef } from "react";
 import { inArea, type Area } from "@/lib/cut";
+import { knownFor } from "@/lib/known";
 import { LANDMARKS, type Landmark } from "@/lib/landmarks";
 import { mapStyle } from "@/lib/mapStyle";
 import { BEAT, reducedMotion } from "@/lib/motion";
@@ -59,6 +60,19 @@ function pinElement(kind: MapPin["kind"]) {
   const el = kind === "selected" ? spriteElement("pigeon", 26, 26, 2, 2) : spriteElement(big ? "pin-right" : "pin-wrong", 17, 23, big ? 3 : 2, 1, big ? "pin-drop" : "pin-miss");
   el.style.zIndex = kind === "selected" ? "3" : big ? "2" : "1";
   return el;
+}
+
+/** Puts the picked station's icon over the pigeon, in place of the last one's. */
+function showIcon(pin: HTMLElement, region: string, id: string) {
+  pin.querySelector(".station-bubble")?.remove();
+  const known = knownFor(region, id);
+  if (!known) return;
+  const bubble = document.createElement("div"), icon = document.createElement("div");
+  bubble.className = "station-bubble";
+  icon.className = "sprite sprite-known";
+  Object.assign(icon.style, { width: "34px", height: "34px", backgroundImage: `url(/art/known/${known.icon}.png)` });
+  bubble.append(icon);
+  pin.append(bubble);
 }
 
 type Box = [left: number, top: number, right: number, bottom: number];
@@ -147,6 +161,7 @@ export function GuessMap({ region = "nyc", complexes, center, pins, onPick, inte
     const art = mk.getElement().firstElementChild as HTMLElement;
     art.style.backgroundImage = "url(/art/pigeon-fly.png)";
     art.style.transform = "";
+    mk.getElement().querySelector(".station-bubble")?.remove();
     art.classList.add("pigeon-off");
     setTimeout(() => mk.remove(), 650);
   }
@@ -241,9 +256,14 @@ export function GuessMap({ region = "nyc", complexes, center, pins, onPick, inte
     for (const [id, w] of want) {
       const k = key(id, w.kind);
       const there = markers.current.get(k);
-      if (there && k === "pigeon") flyTo(there, w.at);
+      if (there && k === "pigeon") {
+        const from = there.getLngLat();
+        if (from.lng !== w.at[0] || from.lat !== w.at[1]) showIcon(there.getElement(), region, id);
+        flyTo(there, w.at);
+      }
       if (there) continue;
       const pin = pinElement(w.kind);
+      if (k === "pigeon") showIcon(pin, region, id);
       // The answer lands once the camera and the dotted lines have reached it.
       if (w.kind === "answer" && !opening) pin.style.setProperty("--d", `${BEAT.camera}ms`);
       markers.current.set(k, new ml.Marker({ element: pin, anchor: "bottom" }).setLngLat(w.at).addTo(m));

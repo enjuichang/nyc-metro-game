@@ -143,6 +143,9 @@ doc 13 (visual redesign); the tokens live in `src/app/globals.css`.
 The landmarks, bridges and events on the map are drawn by `pipeline/build_landmarks.py public/art/places`. Where each one stands,
 its name and its size are in `src/lib/landmarks.ts`. They are the same every day, so they never hint at the answer.
 
+What each station is known for is in `src/data/nyc/known.json`, written by hand: an icon and a line of text per station. The moving
+icons are drawn by `pipeline/build_station_icons.py public/art/known`. Before a guess players see only the icon, never the text.
+
 ## Tests
 
 `npm run check` runs everything: lint, type check and tests. Each also runs alone as `npm run lint`, `npm run typecheck` and `npm test`.

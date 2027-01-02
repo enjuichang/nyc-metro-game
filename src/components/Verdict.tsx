@@ -1,14 +1,17 @@
 "use client";
 import type { GuessMatch } from "@/lib/types";
-import { Direction, Signal, Token } from "./art";
+import { Direction, KnownFor, Signal, StationIcon, Token } from "./art";
 import { GuessMatches } from "./GuessMatches";
 
 /**
  * How a guess went, held on screen for a moment before the game moves on. It takes the guess box's place on wide
  * screens, and sits at the bottom of the screen on phones, clear of the map. The same facts stay in the guess log.
  */
-export function Verdict({ name, correct, title, detail, match, bearing, compass, tokens, onSkip }: {
+export function Verdict({ id, name, quick, correct, title, detail, match, bearing, compass, tokens, onSkip }: {
+  id: string;
   name: string;
+  /** Too short to read much, as in duels: the icon goes without its text. */
+  quick?: boolean;
   correct: boolean;
   title: string;
   detail?: string;
@@ -28,7 +31,9 @@ export function Verdict({ name, correct, title, detail, match, bearing, compass,
           <h2 className="verdict-name text-2xl leading-tight">{name}</h2>
         </div>
         {!correct && bearing != null && compass && <Direction bearing={bearing} compass={compass} />}
+        {quick && <StationIcon id={id} scale={2} className="known-in" />}
       </div>
+      {!quick && <div className="verdict-known mt-2.5"><KnownFor id={id} /></div>}
       {detail && <p className="mt-2 font-bold">{detail}</p>}
       {!correct && match && <div className="verdict-facts"><GuessMatches match={match} /></div>}
       {(tokens || onSkip) && (

@@ -1,5 +1,6 @@
 "use client";
 import type { ComplexSummary } from "@/lib/types";
+import { StationIcon } from "./art";
 import { LineMarkers } from "./LineMarker";
 import { StationSearch } from "./StationSearch";
 
@@ -25,7 +26,8 @@ export function GuessBox({ complexes, selected, onPick, onConfirm, confirmLabel,
       </p>
       {selected && (
         <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
+          <StationIcon key={selected.id} id={selected.id} scale={2} className="known-in" />
+          <div className="min-w-0 flex-1">
             <div className="font-bold leading-tight">{selected.name}</div>
             <div className="mt-1 flex items-center gap-2 text-sm text-muted"><LineMarkers ids={selected.lines} size={20} />{selected.borough}</div>
           </div>

@@ -7,7 +7,7 @@ import { getComplexes } from "@/lib/region";
 import { after, BEAT, reducedMotion, showTop } from "@/lib/motion";
 import type { ComplexSummary, DailyResult, DailyView, GuessFeedback } from "@/lib/types";
 import { DAILY, hintMultiplier } from "@/lib/scoring";
-import { Meter, TickerTape, Token } from "./art";
+import { KnownFor, Meter, TickerTape, Token } from "./art";
 import { GameShell, GameStage, GuessLog, GuessMap, LineStrip } from "./GameStage";
 import { GuessBox } from "./GuessBox";
 import { HintCard } from "./HintCard";
@@ -175,6 +175,7 @@ export function DailyGame({ region, gameName, center, date, past }: { region: st
           <>
             {verdict && (
               <Verdict
+                id={verdict.complexId}
                 name={verdict.name}
                 correct={verdict.correct}
                 title={verdict.correct ? "That's the one!" : verdict.last ? "Not this time" : "Not quite"}
@@ -244,6 +245,7 @@ function ResultPanel({ r, region, wait }: { r: DailyResult; region: string; /** 
             <LineMarkers ids={r.answer.lines} size={26} />
             <span className="text-muted">{[r.neighborhood, r.answer.borough].filter(Boolean).join(", ")}</span>
           </div>
+          <KnownFor region={region} id={r.answer.id} className="mt-3" />
           <div className="mt-4 flex items-end justify-between gap-3 border-t-[3px] border-ink pt-3">
             <div>
               <div className="font-display text-6xl leading-none">{shown.toLocaleString("en-US")}</div>
