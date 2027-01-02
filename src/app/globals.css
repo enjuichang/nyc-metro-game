@@ -133,9 +133,28 @@ body {
 @keyframes drift { to { transform: translateX(calc(60 * var(--s))); } }
 @keyframes drive { from { transform: translateX(calc(-60 * var(--s))); } 70%, to { transform: translateX(calc(645 * var(--s))); } }
 @keyframes drop-in { 0% { transform: translateY(-18px); opacity: 0; } 60% { transform: translateY(3px); opacity: 1; } }
-.drop-in { animation: drop-in 260ms ease-out both; }
+.drop-in { animation: drop-in 260ms ease-out var(--d, 0ms) both; }
+@keyframes leave { to { transform: translateY(14px); opacity: 0; } }
+.leave { animation: leave 200ms ease-in both; pointer-events: none; }
+/* The verdict on a guess: the card comes up, the station's name is stamped on it, then its facts one by one. */
+@keyframes verdict-in { 0% { transform: translateY(22px); opacity: 0; } 65% { transform: translateY(-4px); opacity: 1; } }
+.verdict { animation: verdict-in 280ms ease-out both; }
+@keyframes stamp { 0% { transform: scale(1.35); opacity: 0; } 65% { transform: scale(0.97); opacity: 1; } }
+.verdict-name { transform-origin: 20% 50%; animation: stamp 240ms ease-out 260ms both; }
+.verdict-facts li { animation: stamp 200ms ease-out both; }
+.verdict-facts li:nth-child(1) { animation-delay: 550ms; }
+.verdict-facts li:nth-child(2) { animation-delay: 700ms; }
+.verdict-facts li:nth-child(3) { animation-delay: 850ms; }
+@keyframes token-spend { 0% { opacity: 1; filter: none; } 40% { transform: translateY(-10px) scaleX(0.15); opacity: 1; filter: none; } 70% { transform: translateY(-4px); } }
+.token-spend { animation: token-spend 480ms ease-in-out 1000ms both; }
 @keyframes pin-drop { 0% { transform: translateY(-60px); opacity: 0; } 65% { transform: translateY(0); opacity: 1; } 80% { transform: translateY(-7px); } 100% { transform: none; } }
-.pin-drop { animation: pin-drop 380ms ease-in both; }
+.pin-drop { animation: pin-drop 380ms ease-in var(--d, 0ms) both; }
+@keyframes pin-shake { 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(2px); } }
+.pin-miss { animation: pin-drop 380ms ease-in both, pin-shake 380ms linear 420ms; }
+@keyframes pigeon-off { to { transform: translate(var(--away, 90px), -130px) scaleX(var(--flip, 1)); opacity: 0; } }
+.pigeon-off { animation: two-frames 0.2s steps(2, jump-none) infinite, pigeon-off 650ms ease-in both !important; }
+@keyframes appear { from { opacity: 0; } }
+.map-pixels .map-name, .map-place > .sprite { animation: appear 220ms ease-out; }
 @keyframes meter-tick { from { transform: translateY(-5px); filter: brightness(1.8); } }
 .meter { animation: meter-tick 220ms ease-out; }
 .tape { position: absolute; top: -50px; border: 3px solid var(--ink); animation: tape-fall linear both; }
@@ -143,7 +162,7 @@ body {
 @keyframes blink { 50% { opacity: 0.25; } }
 .blink { animation: blink 1s steps(1) infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .drop-in, .pin-drop, .blink, .meter, .sprite-idle, .cloud, .cab { animation: none !important; }
+  .drop-in, .leave, .verdict, .verdict-name, .verdict-facts li, .token-spend, .pin-miss, .pigeon-off, .map-name, .map-place > .sprite, .pin-drop, .blink, .meter, .sprite-idle, .cloud, .cab { animation: none !important; }
   .cab { left: calc(90 * var(--s)) !important; }
   .tape { display: none; }
 }

@@ -40,7 +40,7 @@ export function LineStrip({ total, reached, viewing, onView }: { total: number; 
   return (
     <nav aria-label={`Hint ${reached} of ${total}`} className="relative min-w-0 flex-1 pt-9">
       <span aria-hidden className="absolute top-[3.15rem] h-2 -translate-y-1/2 bg-line" style={{ left: pct(1), right: pct(1) }} />
-      <span aria-hidden className="absolute top-[3.15rem] h-2 -translate-y-1/2 bg-ink" style={{ left: pct(1), width: `${((reached - 1) / total) * 100}%` }} />
+      <span aria-hidden className="absolute top-[3.15rem] h-2 -translate-y-1/2 bg-ink transition-[width] duration-500 motion-reduce:transition-none" style={{ left: pct(1), width: `${((reached - 1) / total) * 100}%` }} />
       <span aria-hidden className="absolute top-0 -translate-x-1/2 transition-[left] duration-500 motion-reduce:transition-none" style={{ left: pct(reached) }}><Train className="h-[34px] w-[60px]" /></span>
       <ol className="relative grid" style={{ gridTemplateColumns: `repeat(${total}, 1fr)` }}>
         {Array.from({ length: total }, (_, i) => i + 1).map((n) => (
@@ -79,7 +79,7 @@ function Hud({ children }: { children: React.ReactNode }) {
 /** One guess with a WALK or DON'T WALK signal. */
 export function GuessRow({ correct, name, aside, children }: { correct: boolean; name: string; aside?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <li className="flex items-center gap-3 border-b-2 border-line px-3 py-2.5 last:border-0">
+    <li className="drop-in flex items-center gap-3 border-b-2 border-line px-3 py-2.5 last:border-0">
       <Signal go={correct} />
       <div className="min-w-0 flex-1">
         <div className="font-bold leading-tight">{name}</div>
@@ -93,7 +93,7 @@ export function GuessRow({ correct, name, aside, children }: { correct: boolean;
 
 export function GuessLog({ guesses }: { guesses: GuessFeedback[] }) {
   return (
-    <ol className="panel overflow-hidden">
+    <ol className="panel drop-in overflow-hidden">
       {guesses.map((g) => (
         <GuessRow key={g.complexId} correct={g.correct} name={g.name} aside={!g.correct && <Direction bearing={g.bearingDeg} compass={g.compass} km={g.distanceKm} />}>
           {g.correct ? "That's the one!" : (

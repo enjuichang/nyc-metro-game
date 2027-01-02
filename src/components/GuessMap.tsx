@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { inArea, type Area } from "@/lib/cut";
 import { LANDMARKS, type Landmark } from "@/lib/landmarks";
 import { mapStyle } from "@/lib/mapStyle";
+import { BEAT, reducedMotion } from "@/lib/motion";
 import type { ComplexSummary } from "@/lib/types";
 
 export type MapPin = { id: string; kind: "wrong" | "right" | "answer" | "selected" };
@@ -29,7 +30,7 @@ export const NAMES: [string, "borough" | "water", number, number, number?][] = [
  */
 function padding(el: HTMLElement, interactive = false) {
   const { clientWidth: w, clientHeight: h } = el;
-  if (h < 400) return { top: 20, bottom: 20, left: 20, right: 44 };
+  if (h < 400) return { top: 38, /* room for a pin on the top edge */ bottom: 20, left: 20, right: 44 };
   if (w < 1024) return { top: 70, bottom: interactive ? 250 : 60, left: 24, right: 24 };
   const at = el.getBoundingClientRect();
   const stage = el.closest("[data-stage]");
@@ -55,7 +56,7 @@ function spriteElement(name: string, w: number, h: number, scale: number, frames
 
 function pinElement(kind: MapPin["kind"]) {
   const big = kind === "answer" || kind === "right";
-  const el = kind === "selected" ? spriteElement("pigeon", 26, 26, 2, 2) : spriteElement(big ? "pin-right" : "pin-wrong", 17, 23, big ? 3 : 2, 1, "pin-drop");
+  const el = kind === "selected" ? spriteElement("pigeon", 26, 26, 2, 2) : spriteElement(big ? "pin-right" : "pin-wrong", 17, 23, big ? 3 : 2, 1, big ? "pin-drop" : "pin-miss");
   el.style.zIndex = kind === "selected" ? "3" : big ? "2" : "1";
   return el;
 }
@@ -124,7 +125,7 @@ export function GuessMap({ region = "nyc", complexes, center, pins, onPick, inte
     const from = mk.getLngLat();
     cancelAnimationFrame(flight.current);
     if (from.lng === lon && from.lat === lat) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { mk.setLngLat([lon, lat]); return; }
+    if (reducedMotion()) { mk.setLngLat([lon, lat]); return; }
     const art = mk.getElement().firstElementChild as HTMLElement;
     art.style.backgroundImage = "url(/art/pigeon-fly.png)";
     art.style.animationDuration = "0.2s";
@@ -139,10 +140,61 @@ export function GuessMap({ region = "nyc", complexes, center, pins, onPick, inte
     };
     flight.current = requestAnimationFrame(step);
   }
-  useEffect(() => () => cancelAnimationFrame(flight.current), []);
+  /** The pigeon makes way for the pin that lands where it stood. */
+  function flyOff(mk: Marker) {
+    cancelAnimationFrame(flight.current);
+    if (reducedMotion()) { mk.remove(); return; }
+    const art = mk.getElement().firstElementChild as HTMLElement;
+    art.style.backgroundImage = "url(/art/pigeon-fly.png)";
+    art.style.transform = "";
+    art.classList.add("pigeon-off");
+    setTimeout(() => mk.remove(), 650);
+  }
+
+  /** The frame running on the cut's edge, and the wait before the camera follows it. */
+  const sweep = useRef(0);
+  const follow = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const draw = useRef(0);
+  useEffect(() => () => {
+    for (const frame of [flight, sweep, draw]) cancelAnimationFrame(frame.current);
+    clearTimeout(follow.current);
+  }, []);
+
+  /** The piece of map the cover leaves open right now, which is between two pieces while the edge moves. */
+  const open = useRef<Omit<Area, "stations"> | null>(null);
+  function uncover(m: MlMap, a: Omit<Area, "stations">) {
+    open.current = a;
+    const world = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]];
+    const box = [[a.west, a.south], [a.west, a.north], [a.east, a.north], [a.east, a.south], [a.west, a.south]];
+    (m.getSource("cut") as GeoJSONSource).setData({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [world, box] } });
+    m.setFilter("stations", ["all", [">=", ["get", "lon"], a.west], ["<=", ["get", "lon"], a.east], [">=", ["get", "lat"], a.south], ["<=", ["get", "lat"], a.north]]);
+  }
+
+  /** Slides the edge of the cover from the last piece to this one. Returns how long that takes. */
+  function cutTo(m: MlMap, a: Area | null, animate: boolean) {
+    cancelAnimationFrame(sweep.current);
+    const covered = !!a && a.stations < complexes.length;
+    m.setPaintProperty("cut", "fill-opacity", covered ? 0.72 : 0);
+    m.setPaintProperty("cut-edge", "line-opacity", covered ? 1 : 0);
+    const from = open.current;
+    if (!a) { open.current = null; m.setFilter("stations", null); return 0; }
+    // A new round opens the whole city again. That isn't a cut, so nothing slides.
+    const smaller = from && a.west >= from.west && a.east <= from.east && a.south >= from.south && a.north <= from.north;
+    if (!animate || !smaller) { uncover(m, a); return 0; }
+    const t0 = performance.now();
+    const step = (t: number) => {
+      const p = Math.min(Math.max((t - t0) / BEAT.cut, 0), 1), e = p * p * (3 - 2 * p);
+      const mid = (side: "west" | "south" | "east" | "north") => from[side] + (a[side] - from[side]) * e;
+      uncover(m, p < 1 ? { west: mid("west"), south: mid("south"), east: mid("east"), north: mid("north") } : a);
+      if (p < 1) sweep.current = requestAnimationFrame(step);
+    };
+    sweep.current = requestAnimationFrame(step);
+    return BEAT.cut;
+  }
 
   /** Cover everything outside the piece in play, and move in on it. */
   const shownArea = useRef("");
+  const cutArea = useRef("");
   function drawArea() {
     const m = map.current;
     const { area: a, fitPins: result, interactive: on } = latest.current;
@@ -152,18 +204,23 @@ export function GuessMap({ region = "nyc", complexes, center, pins, onPick, inte
     if (shownArea.current === key) return;
     const first = shownArea.current === "";
     shownArea.current = key;
-    const world = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]];
-    const box = a && [[a.west, a.south], [a.west, a.north], [a.east, a.north], [a.east, a.south], [a.west, a.south]];
-    const whole = !a || a.stations === complexes.length;
-    (m.getSource("cut") as GeoJSONSource).setData({ type: "FeatureCollection", features: whole ? [] : [{ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [world, box!] } }] });
-    m.setFilter("stations", a ? ["in", ["get", "id"], ["literal", complexes.filter((c) => inArea(a, c)).map((c) => c.id)]] : null);
+    const still = first || reducedMotion();
+    let wait = 0;
+    if (cutArea.current !== JSON.stringify(a)) {
+      cutArea.current = JSON.stringify(a);
+      wait = cutTo(m, a, !still);
+      clearTimeout(follow.current);
+    }
     if (a && !result) {
-      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      m.fitBounds([[a.west, a.south], [a.east, a.north]], { padding: padding(el.current, on), maxZoom: 15.5, duration: first || reduce ? 0 : 1300 });
+      // First show which part is gone, then move in on what's left.
+      const go = () => { if (map.current && el.current) m.fitBounds([[a.west, a.south], [a.east, a.north]], { padding: padding(el.current, latest.current.interactive), maxZoom: 15.5, duration: still ? 0 : BEAT.camera }); };
+      clearTimeout(follow.current);
+      if (wait) follow.current = setTimeout(go, wait); else go();
     }
     relabel.current();
   }
 
+  const pinsDrawn = useRef(false);
   function drawPins() {
     const m = map.current, ml = ready.current;
     if (!m || !ml || !el.current) return;
@@ -175,26 +232,45 @@ export function GuessMap({ region = "nyc", complexes, center, pins, onPick, inte
       if (c) want.set(p.id, { kind: p.kind, at: [c.lon, c.lat] });
     }
     // The pigeon is one piece that flies between picks. Every other pin belongs to its station.
-    const key = (id: string, kind: string) => (kind === "selected" ? "pigeon" : `${id}:${kind}`);
+    const key = (id: string, kind: string) => (kind === "selected" ? "pigeon" : `${id}:${kind === "answer" ? "right" : kind}`);
     const keep = new Set([...want].map(([id, w]) => key(id, w.kind)));
-    for (const [k, mk] of markers.current) if (!keep.has(k)) { mk.remove(); markers.current.delete(k); }
+    const opening = !pinsDrawn.current;
+    pinsDrawn.current = true;
+    const guessed = [...want].some(([id, w]) => w.kind !== "selected" && w.kind !== "answer" && !markers.current.has(key(id, w.kind)));
+    for (const [k, mk] of markers.current) if (!keep.has(k)) { if (k === "pigeon" && guessed) flyOff(mk); else mk.remove(); markers.current.delete(k); }
     for (const [id, w] of want) {
       const k = key(id, w.kind);
       const there = markers.current.get(k);
       if (there && k === "pigeon") flyTo(there, w.at);
-      if (!there) markers.current.set(k, new ml.Marker({ element: pinElement(w.kind), anchor: "bottom" }).setLngLat(w.at).addTo(m));
+      if (there) continue;
+      const pin = pinElement(w.kind);
+      // The answer lands once the camera and the dotted lines have reached it.
+      if (w.kind === "answer" && !opening) pin.style.setProperty("--d", `${BEAT.camera}ms`);
+      markers.current.set(k, new ml.Marker({ element: pin, anchor: "bottom" }).setLngLat(w.at).addTo(m));
     }
+    // The board jolts as the guess lands.
+    if (guessed && !opening && !reducedMotion()) m.getCanvas().animate([{ transform: "none" }, { transform: "translateY(4px)" }, { transform: "translate(-2px, -2px)" }, { transform: "none" }], { duration: 220, delay: 240 });
     const all = [...want.values()];
     const answer = all.find((w) => w.kind === "answer");
     const links = answer ? all.filter((w) => w.kind === "wrong") : [];
-    (m.getSource("links") as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: links.map((w) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [w.at, answer!.at] } })) });
+    const link = (p: number) => (m.getSource("links") as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: links.map(({ at: [x, y] }) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[x, y], [x + (answer!.at[0] - x) * p, y + (answer!.at[1] - y) * p]] } })) });
+    cancelAnimationFrame(draw.current);
+    if (!links.length || opening || reducedMotion()) link(1);
+    else {
+      const t0 = performance.now();
+      const step = (t: number) => {
+        const p = Math.min(Math.max((t - t0 - 250) / (BEAT.camera - 250), 0), 1);
+        link(p);
+        if (p < 1) draw.current = requestAnimationFrame(step);
+      };
+      draw.current = requestAnimationFrame(step);
+    }
     if (latest.current.fitPins && all.length) {
       const xs = all.map((w) => w.at[0]), ys = all.map((w) => w.at[1]);
-      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       // On phones the map may have only just become visible.
       m.resize();
       const pad = padding(el.current);
-      m.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: { ...pad, top: pad.top + 60 }, maxZoom: 13.5, duration: reduce ? 0 : 1200 });
+      m.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: { ...pad, top: pad.top + 60 }, maxZoom: 13.5, duration: opening || reducedMotion() ? 0 : BEAT.camera });
     }
   }
 
@@ -235,13 +311,13 @@ export function GuessMap({ region = "nyc", complexes, center, pins, onPick, inte
       m.on("moveend", () => { const want = sharpness(m.getZoom()); if (m.getPixelRatio() !== want) m.setPixelRatio(want); });
       m.on("load", () => {
         m.addSource("cut", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-        m.addLayer({ id: "cut", type: "fill", source: "cut", paint: { "fill-color": INK, "fill-opacity": 0.72 } });
-        m.addLayer({ id: "cut-edge", type: "line", source: "cut", paint: { "line-color": "#ffcb2e", "line-width": 5 } });
+        m.addLayer({ id: "cut", type: "fill", source: "cut", paint: { "fill-color": INK, "fill-opacity": 0 } });
+        m.addLayer({ id: "cut-edge", type: "line", source: "cut", paint: { "line-color": "#ffcb2e", "line-width": 5, "line-opacity": 0 } });
         m.addSource("links", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         m.addLayer({ id: "links", type: "line", source: "links", layout: { "line-cap": "round" }, paint: { "line-color": INK, "line-width": 4, "line-dasharray": [0.2, 2] } });
         m.addSource("stations", {
           type: "geojson",
-          data: { type: "FeatureCollection", features: complexes.map((c) => ({ type: "Feature", id: c.id, properties: { id: c.id, name: c.name }, geometry: { type: "Point", coordinates: [c.lon, c.lat] } })) },
+          data: { type: "FeatureCollection", features: complexes.map((c) => ({ type: "Feature", id: c.id, properties: { id: c.id, name: c.name, lon: c.lon, lat: c.lat }, geometry: { type: "Point", coordinates: [c.lon, c.lat] } })) },
         });
         m.addLayer({ id: "stations", type: "circle", source: "stations", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9.5, 2, 11, 3.4, 12, 5, 15, 9], "circle-color": "#fff", "circle-stroke-color": INK, "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 9.5, 0.9, 11, 1.6, 12, 2.2, 15, 3.5] } });
         for (const [tile, layers] of [["water", ["water", "near-water"]], ["grass", ["park", "near-park"]]] as const) {
@@ -335,7 +411,7 @@ export function GuessMap({ region = "nyc", complexes, center, pins, onPick, inte
           }
           if (best) pick(best);
         });
-        if (latest.current.interactive) m.getCanvas().style.cursor = "crosshair";
+        m.getCanvas().style.cursor = latest.current.interactive ? "crosshair" : "";
       });
     })();
     return () => {
@@ -353,8 +429,10 @@ export function GuessMap({ region = "nyc", complexes, center, pins, onPick, inte
   const pinKey = pins.map((p) => `${p.id}:${p.kind}`).join();
   useEffect(drawPins, [pinKey, fitPins]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => { if (ready.current) map.current!.getCanvas().style.cursor = interactive ? "crosshair" : ""; }, [interactive]);
+
   const areaKey = JSON.stringify(area);
-  useEffect(drawArea, [areaKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(drawArea, [areaKey, fitPins]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <div ref={el} className="map-pixels h-full w-full" role="application" aria-label="Subway map" />;
 }
