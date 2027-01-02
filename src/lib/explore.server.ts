@@ -22,6 +22,8 @@ export function exploreData(region: string): ExploreData | null {
         hispanic: pct(c?.race.hispanic), white: pct(c?.race.white), black: pct(c?.race.black), asian: pct(c?.race.asian), other: pct(c?.race.other),
         foreign_share: pct(c?.foreign_born),
         foreign_count: c?.foreign_born == null ? null : nearest(c.foreign_born * c.population, 100),
+        since_2010_share: pct(c?.newcomers?.since_2010_share), since_2010: nearest(c?.newcomers?.since_2010, 50),
+        past_year_share: pct(c?.newcomers?.past_year_share), past_year: nearest(c?.newcomers?.past_year, 10),
         transit: pct(c?.commute?.transit),
         riders: f?.ridership ? nearest(f.ridership.weekday.reduce((a, b) => a + b, 0), 100) : null,
         harris: pct(v?.harris), trump: pct(v?.trump),
@@ -35,7 +37,7 @@ export function exploreData(region: string): ExploreData | null {
     city: {
       income: nearest(city.median_income, 1000)!,
       hispanic: pct(city.race.hispanic)!, white: pct(city.race.white)!, black: pct(city.race.black)!, asian: pct(city.race.asian)!,
-      foreign_share: pct(city.foreign_born)!, transit: pct(city.transit_commute)!, harris: pct(city.harris_2024)!,
+      foreign_share: pct(city.foreign_born)!, since_2010_share: pct(city.newcomers.since_2010_share)!, past_year_share: pct(city.newcomers.past_year_share)!, transit: pct(city.transit_commute)!, harris: pct(city.harris_2024)!,
     },
     sources: {
       acs: `U.S. Census Bureau, ${acs.replace(/(\d)-(\d)/, "$1–$2")} estimates`,

@@ -40,7 +40,7 @@ If a photo can't be loaded, for example because the day's Google limit is used u
 
 ## Explore map
 
-`/explore/nyc` colors every station by one statistic (income, race and ethnicity, people born outside the U.S., commuting, riders, the 2024 vote)
+`/explore/nyc` colors every station by one statistic (income, race and ethnicity, people born outside the U.S., recent arrivals, commuting, riders, the 2024 vote)
 and filters stations by any of them. The statistics are listed in `METRICS` in `src/lib/explore.ts`, and their values come from
 `features.json` through `src/lib/explore.server.ts`. To add one, add an entry to each. Color breaks are fixed, and all race
 and ethnicity groups share the same ones, so a shade always means the same share. These are the figures the hints use, so the page can
@@ -134,7 +134,7 @@ Census, election and ridership hints come from a second step that adds to `featu
 ```bash
 pip install shapely pyproj pyshp
 npm run fetch:enrich   # ACS 5-year tables, 2020 tracts, MTA ridership, NYC BOE 2024 results, ED boundaries -> .cache/
-npm run build:enrich   # writes census, election_2024 and ridership into features.json, plus enrich_meta.json
+npm run build:enrich   # writes census (with newcomers), election_2024 and ridership into features.json, plus enrich_meta.json
 ```
 
 What is around each station (shops, landmarks, skyline, tracks) comes from OpenStreetMap. Run this last, because it also adds to `features.json`:

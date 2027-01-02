@@ -18,7 +18,7 @@ if [ ! -f $C/gtfs/stops.txt ]; then
 fi
 
 # ACS tables, keeping only NYC tracts (counties 005 047 061 081 085) and the New York city place row
-for t in b03002 b19013 b05002 b08301; do
+for t in b03002 b19013 b05002 b08301 b05005 b07003; do
   curl -sSL "https://www2.census.gov/programs-surveys/acs/summary_file/$YEAR/table-based-SF/data/5YRData/acsdt5y$YEAR-$t.dat" \
     | awk -F'|' 'NR==1 || $1 ~ /^1400000US36(005|047|061|081|085)/ || $1=="1600000US3651000"' > $C/acs/$t.dat
 done

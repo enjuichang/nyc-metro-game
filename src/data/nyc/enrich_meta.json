@@ -14,6 +14,10 @@
    "asian": 0.146
   },
   "transit_commute": 0.44,
-  "harris_2024": 0.681
+  "harris_2024": 0.681,
+  "newcomers": {
+   "since_2010_share": 0.108,
+   "past_year_share": 0.026
+  }
  }
 }
