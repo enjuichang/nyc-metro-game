@@ -6,6 +6,7 @@ import { LineMarkers } from "./LineMarker";
 import routes from "@/data/nyc/routes.json";
 
 const labelOf = new Map(routes.map((r) => [r.id, r.label]));
+const plain = (s: string) => s.toLowerCase().replace(/[-/]/g, " ").replace(/\s+/g, " ").trim();
 
 /** Autocomplete over station names, aliases and lines ("A C E 14"). Press "/" to focus. */
 export function StationSearch({ complexes, onPick, disabled, exclude = [] }: { complexes: ComplexSummary[]; onPick: (c: ComplexSummary) => void; disabled?: boolean; exclude?: string[] }) {
@@ -17,12 +18,18 @@ export function StationSearch({ complexes, onPick, disabled, exclude = [] }: { c
   const fuse = useMemo(
     () =>
       new Fuse(
-        complexes.map((c) => ({ ...c, lineText: c.lines.map((l) => labelOf.get(l) ?? l).join(" "), searchName: c.aliases.join(" ").replace(/-/g, " ") })),
+        complexes.map((c) => ({ ...c, lineText: c.lines.map((l) => labelOf.get(l) ?? l).join(" "), searchName: plain(c.aliases.join(" ")) })),
         { keys: [{ name: "searchName", weight: 0.75 }, { name: "lineText", weight: 0.25 }], threshold: 0.35, ignoreLocation: true },
       ),
     [complexes],
   );
-  const results = useMemo(() => (q.trim() ? fuse.search(q.trim(), { limit: 8 }).map((r) => r.item).filter((c) => !exclude.includes(c.id)) : []), [q, fuse, exclude]);
+  const results = useMemo(() => {
+    const want = plain(q);
+    if (!want) return [];
+    // A name typed in full, or its beginning, goes above looser matches, because Enter picks the first one.
+    const fit = (c: ComplexSummary) => { const names = [c.name, ...c.aliases].map(plain); return names.includes(want) ? 0 : names.some((n) => n.startsWith(want)) ? 1 : 2; };
+    return fuse.search(want).map((r) => r.item).filter((c) => !exclude.includes(c.id)).sort((a, b) => fit(a) - fit(b)).slice(0, 8);
+  }, [q, fuse, exclude]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -67,6 +74,9 @@ export function StationSearch({ complexes, onPick, disabled, exclude = [] }: { c
         aria-controls="station-results"
         className="field text-lg disabled:opacity-60"
       />
+      {open && q.trim() !== "" && results.length === 0 && (
+        <p className="absolute z-20 mt-1 w-full border-[3px] border-ink bg-card px-4 py-2 text-muted" role="status">No station like that on this piece of the map.</p>
+      )}
       {open && results.length > 0 && (
         <ul id="station-results" role="listbox" className="absolute z-20 mt-1 max-h-72 w-full overflow-auto border-[3px] border-ink bg-card shadow-[0_6px_rgb(27_33_71/0.35)]">
           {results.map((c, i) => (
@@ -75,7 +85,8 @@ export function StationSearch({ complexes, onPick, disabled, exclude = [] }: { c
               role="option"
               aria-selected={i === active}
               onMouseDown={(e) => { e.preventDefault(); pick(c); }}
-              onMouseEnter={() => setActive(i)}
+              // Not on enter: a list that opens under a resting pointer would change what the Enter key picks.
+              onMouseMove={() => setActive(i)}
               className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-2 ${i === active ? "bg-taxi" : ""}`}
             >
               <span>

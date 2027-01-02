@@ -1,8 +1,9 @@
 import "server-only";
 import type { AttemptState } from "./attempt";
+import { areaAt } from "./cut";
 import { dailyPuzzle } from "./daily";
 import { bearingDeg, compass, distanceKm } from "./geo";
-import { complexById, getRegion } from "./region";
+import { complexById, getComplexes, getRegion } from "./region";
 import { matchGuess, stopsApart } from "./region.server";
 import { DAILY, dailyScore, hintMultiplier } from "./scoring";
 import type { DailyView, GuessFeedback } from "./types";
@@ -68,6 +69,7 @@ export function view(state: AttemptState): DailyView {
     region: state.r,
     date: state.d,
     puzzleNo: p.puzzleNo,
+    area: state.f ? null : areaAt(getComplexes(state.r), p.complex, state.k),
     totalSteps: p.ladder.length,
     maxAttempts: DAILY.maxAttempts,
     hints: p.ladder.slice(0, state.k),

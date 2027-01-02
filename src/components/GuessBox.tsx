@@ -4,7 +4,7 @@ import { LineMarkers } from "./LineMarker";
 import { StationSearch } from "./StationSearch";
 
 /** Search field plus the picked station, waiting to be confirmed. */
-export function GuessBox({ complexes, selected, onPick, onConfirm, confirmLabel, busy, exclude, stop, children }: {
+export function GuessBox({ complexes, selected, onPick, onConfirm, confirmLabel, busy, exclude, total, stop, children }: {
   complexes: ComplexSummary[];
   selected: ComplexSummary | null;
   onPick: (c: ComplexSummary) => void;
@@ -12,12 +12,17 @@ export function GuessBox({ complexes, selected, onPick, onConfirm, confirmLabel,
   confirmLabel: string;
   busy?: boolean;
   exclude: string[];
+  /** Stations in the whole city. `complexes` holds the ones still on the map. */
+  total: number;
   stop?: boolean;
   children?: React.ReactNode;
 }) {
   return (
     <div className="panel space-y-3 p-3">
       <StationSearch complexes={complexes} onPick={onPick} disabled={busy} exclude={exclude} />
+      <p className="text-sm font-bold" role="status">
+        {complexes.length === total ? `Any of ${total} stations. The next hint cuts the map in half.` : `${complexes.length} of ${total} stations are still on the map`}
+      </p>
       {selected && (
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">

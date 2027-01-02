@@ -1,3 +1,5 @@
+import type { Area } from "./cut";
+
 export type ComplexSummary = {
   id: string;
   name: string;
@@ -36,6 +38,8 @@ export type HintPayload = {
   source: string;
   /** Shown after the round ends ("Why this hint?") */
   explain: string;
+  /** Photos only: a different clue to show when the picture can't be loaded. */
+  backup?: HintPayload;
 };
 
 /** What a guess has in common with the answer. `name` is always the guess's own place. */
@@ -57,6 +61,8 @@ export type GuessFeedback = {
 };
 
 export type DailyView = {
+  /** The piece of map the station is in. Null once the round is over. */
+  area: Area | null;
   region: string;
   date: string;
   puzzleNo: number;

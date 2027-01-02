@@ -46,9 +46,11 @@ export function MapSlot({ children }: { children: ReactNode }) {
   );
 }
 
-export function GoogleImage({ src, alt, width, height }: { src: string; alt: string; width: number; height: number }) {
+/** `children` stands in for the picture when it can't be loaded. */
+export function GoogleImage({ src, alt, width, height, children }: { src: string; alt: string; width: number; height: number; children?: ReactNode }) {
   const { panel, show } = useContext(PanelContext);
   const [failed, setFailed] = useState(false);
+  if (failed) return children || <p className="border-[3px] border-ink bg-white px-4 py-6 text-muted">This photo couldn&apos;t be loaded.</p>;
   if (panel === "map") {
     return (
       <button onClick={() => show("photos")} className="btn btn-plain w-full !text-base">
@@ -56,9 +58,8 @@ export function GoogleImage({ src, alt, width, height }: { src: string; alt: str
       </button>
     );
   }
-  if (failed) return <p className="border-[3px] border-ink bg-white px-4 py-6 text-muted">This photo couldn&apos;t be loaded.</p>;
   // A plain <img>: next/image would store and re-encode the picture, which Google's terms don't allow.
   // It is never cropped, because Google's logo and copyright are part of the picture.
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt={alt} width={width} height={height} onError={() => setFailed(true)} className="h-auto w-full border-[3px] border-ink bg-white" />;
+  return <img src={src} alt={alt} width={width} height={height} onError={() => { setFailed(true); show("map"); }} className="h-auto w-full border-[3px] border-ink bg-white" />;
 }

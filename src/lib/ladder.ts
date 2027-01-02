@@ -6,14 +6,18 @@ import type { HintPayload } from "./types";
 export { LADDER_STEPS } from "./ladderPick";
 
 /**
- * Build the hint ladder for a station (doc 02 §6): every provider with data, then pickLadder chooses
- * 8 of them, hardest first, giveaways last.
- * `exclude` is only allowed for practice puzzles (doc 05 §6); the giveaway tier can never be excluded.
+ * Build the hint ladder for a station (doc 02 §6): every provider with data, then pickLadder chooses one per step.
+ * `exclude` is only allowed for practice puzzles (doc 05 §6); giveaways can never be excluded.
  */
 export function buildLadder(ctx: HintContext, exclude: string[] = []): HintPayload[] {
-  const built = PROVIDERS.filter((p) => p.category === "giveaway" || !exclude.includes(p.id))
-    .map((p) => ({ tier: p.baseTier, pinned: p.pinned, hint: p.build(ctx) }))
-    .filter((c): c is { tier: number; pinned: boolean | undefined; hint: HintPayload } => c.hint != null)
-    .map((c) => ({ id: c.hint.typeId, category: c.hint.category, tier: c.tier, pinned: c.pinned, value: c.hint }));
-  return pickLadder(built, ctx.complex.id).map((c) => c.value);
+  const built = new Map(
+    PROVIDERS.filter((p) => p.category === "giveaway" || !exclude.includes(p.id)).flatMap((p) => {
+      const hint = p.build(ctx);
+      return hint ? [[p.id, hint] as const] : [];
+    }),
+  );
+  return pickLadder(built.keys(), ctx.complex.id).map(({ id, spare }) => {
+    const hint = built.get(id)!;
+    return hint.render.kind === "google_image" && spare ? { ...hint, backup: built.get(spare)! } : hint;
+  });
 }

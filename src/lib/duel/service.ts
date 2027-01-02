@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { dailyAnswerId, regionToday } from "../daily";
+import { areaAt } from "../cut";
 import { buildLadder } from "../ladder";
 import { distanceKm } from "../geo";
 import { complexById, getComplexes } from "../region";
@@ -217,6 +218,7 @@ export function view(s: DuelState, seat: Seat | null) {
           stageEndsAt: r.stageEndsAt,
           lockWindowEndsAt: r.lockWindowEndsAt,
           hints: ladder(r.answerId).slice(0, Math.min(r.stage, r.steps)),
+          area: areaAt(getComplexes(REGION), complexById(REGION, r.answerId)!, Math.min(r.stage, r.steps)),
           iLocked: seat != null && !!r.locks[seat],
           opponentLocked: opp != null && !!r.locks[opp],
           iSolved: seat != null && r.solvedAt[seat] != null,
