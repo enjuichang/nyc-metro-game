@@ -5,8 +5,8 @@ import { LANDMARKS } from "./landmarks";
 describe("landmarks", () => {
   it("each has its picture, at the size the map draws it", () => {
     for (const l of LANDMARKS.nyc) {
-      const png = readFileSync(`public/art/places/${l.art}.png`);
-      expect([l.art, png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([l.art, l.w, l.h]);
+      const sizes = [l.art, `${l.art}-s`].flatMap((f) => { const png = readFileSync(`public/art/places/${f}.png`); return [png.readUInt32BE(16), png.readUInt32BE(20)]; });
+      expect([l.art, ...sizes]).toEqual([l.art, ...l.size]);
     }
     expect(new Set(LANDMARKS.nyc.map((l) => l.art)).size).toBe(LANDMARKS.nyc.length);
   });

@@ -62,8 +62,8 @@ function standing(p: { x: number; y: number }, w: number, h: number, stops: Box[
   return null;
 }
 
-function landmarkElement(l: Landmark, scale: number, named: boolean) {
-  const el = spriteElement(`places/${l.art}`, l.w, l.h, scale);
+function landmarkElement(l: Landmark, small: boolean, named: boolean) {
+  const el = spriteElement(`places/${l.art}${small ? "-s" : ""}`, l.size[small ? 2 : 0], l.size[small ? 3 : 1], 1);
   el.classList.add("map-place");
   if (named) {
     const label = document.createElement("div");
@@ -256,7 +256,7 @@ export function GuessMap({ region = "nyc", complexes, center, pins, onPick, inte
 
           // Landmarks go in after the stations and their names, and only on the piece in play.
           const { clientWidth: w, clientHeight: h } = m.getContainer();
-          const scale = zoom < 11 && w < 768 ? 1 : 2;
+          const small = zoom < 11;
           const named = zoom >= 12.8;
           const cut = a && a.stations < complexes.length;
           const dot = zoom < 11 ? 3 : zoom < 13 ? 7 : 11;
@@ -264,27 +264,33 @@ export function GuessMap({ region = "nyc", complexes, center, pins, onPick, inte
           const taken: Box[] = boxes.map(([x, y, half, tall]) => [x - half, y + 8, x + half, y + 10 + tall]);
           if (zoom < 12.3) {
             const at = m.getContainer().getBoundingClientRect();
-            for (const f of far) {
-              const r = f.getElement().firstElementChild!.getBoundingClientRect();
-              // A slanted name's box is mostly empty corners, so keep only its middle clear.
-              const trim = r.height > 60 ? 0.3 : 0;
-              taken.push([r.left - at.left + r.width * trim, r.top - at.top + r.height * trim, r.right - at.left - r.width * trim, r.bottom - at.top - r.height * trim]);
-            }
+            far.forEach((f, i) => {
+              const label = f.getElement().firstElementChild as HTMLElement;
+              const r = label.getBoundingClientRect();
+              const [x, y, long, thick] = [(r.left + r.right) / 2 - at.left, (r.top + r.bottom) / 2 - at.top, label.offsetWidth, label.offsetHeight];
+              if (!thick) return; // the map is hidden, as on phones until it's opened
+              // A slanted name's own box is mostly empty corners, so follow the letters in short steps instead.
+              const turn = ((NAMES[i][4] ?? 0) * Math.PI) / 180;
+              for (let d = -long / 2; d <= long / 2; d += thick / 2) {
+                const [cx, cy] = [x + d * Math.cos(turn), y + d * Math.sin(turn)];
+                taken.push([cx - thick / 2, cy - thick / 2, cx + thick / 2, cy + thick / 2]);
+              }
+            });
           }
           const stand = new Map<string, [number, number]>();
           for (const l of LANDMARKS[region] ?? []) {
             if (l.tier > (zoom < 11 ? 1 : zoom < 12.3 ? 2 : 3) || (cut && !inArea(a, { lon: l.at[0], lat: l.at[1] }))) continue;
             const p = m.project(l.at);
             if (p.x < 0 || p.y < 0 || p.x > w || p.y > h) continue;
-            const spot = standing(p, l.w * scale, l.h * scale, stops, taken, zoom < 11, zoom < 11 ? 18 : zoom < 12 ? 1 : 0);
+            const spot = standing(p, l.size[small ? 2 : 0], l.size[small ? 3 : 1], stops, taken, small, small ? 9 : zoom < 12 ? 1 : 0);
             if (!spot) continue;
             taken.push([spot.box[0] - 3, spot.box[1] - 3, spot.box[2] + 3, spot.box[3] + (named ? 34 : 3)]);
             stand.set(l.art, spot.offset);
-            const key = `${scale}:${named}`;
+            const key = `${small}:${named}`;
             const there = places.get(l.art);
             if (there?.key === key) { there.marker.setOffset(spot.offset); continue; }
             there?.marker.remove();
-            places.set(l.art, { key, marker: new ml.Marker({ element: landmarkElement(l, scale, named), anchor: "bottom", offset: spot.offset }).setLngLat(l.at).addTo(m) });
+            places.set(l.art, { key, marker: new ml.Marker({ element: landmarkElement(l, small, named), anchor: "bottom", offset: spot.offset }).setLngLat(l.at).addTo(m) });
           }
           for (const [id, { marker }] of places) if (!stand.has(id)) { marker.remove(); places.delete(id); }
         };

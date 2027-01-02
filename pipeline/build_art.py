@@ -10,7 +10,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-OUT = Path(sys.argv[1]); (OUT / "places").mkdir(parents=True, exist_ok=True)
+OUT = Path(sys.argv[1]); OUT.mkdir(parents=True, exist_ok=True)
 FONT = ImageFont.truetype(sys.argv[2], 8)
 rnd = random.Random(7)
 
@@ -378,17 +378,6 @@ for n, col, hi in (("wrong", RED, "#ff8a6b"), ("right", GREEN, "#7fe08a")):
     if n == "wrong":
         for x, y in marks[:-1]: cd.point((min(x + 1, 10), y), fill=WHITE)
     outline(c).save(OUT / f"pin-{n}.png")
-
-c, cd = canvas(20, 40); V, VD, VL = "#5fc4a8", "#36907f", "#a6ecd0"  # Statue of Liberty
-box(cd, 3, 33, 14, 7, "#c9b79a"); box(cd, 5, 28, 10, 6, "#e6d8b8"); box(cd, 13, 28, 2, 12, "#a8937c")
-cd.polygon([(6, 28), (7, 13), (13, 13), (14, 28)], fill=V); box(cd, 12, 15, 2, 13, VD); cd.line([8, 15, 7, 27], fill=VL); cd.line([10, 16, 10, 27], fill=VD)
-box(cd, 8, 8, 5, 5, V); box(cd, 12, 9, 1, 4, VD); px(cd, V, (6, 6), (8, 5), (10, 4), (12, 5), (14, 6)); box(cd, 7, 7, 7, 1, VL)
-box(cd, 4, 4, 2, 11, V); box(cd, 5, 13, 3, 2, V); box(cd, 3, 3, 4, 1, VD); box(cd, 4, 0, 2, 3, TAXI); box(cd, 13, 15, 3, 6, VL)
-outline(c).save(OUT / "places" / "liberty.png")
-c, cd = canvas(30, 15); O_, OD_ = "#ff8a3c", "#d15a22"  # Staten Island Ferry
-cd.polygon([(0, 8), (29, 8), (26, 14), (3, 14)], fill=O_); box(cd, 2, 12, 26, 2, OD_); box(cd, 4, 4, 22, 4, O_); box(cd, 4, 4, 22, 1, "#ffc08a"); box(cd, 9, 1, 12, 3, WHITE); box(cd, 13, 0, 3, 1, INK)
-for x in range(6, 25, 3): box(cd, x, 6, 2, 1, INK)
-outline(c).save(OUT / "places" / "ferry.png")
 
 # Seamless 16 px ground tiles for the map.
 c, cd = canvas(16, 16); box(cd, 0, 0, 16, 16, "#6cc5f0"); box(cd, 2, 4, 4, 1, "#a6e0fa"); box(cd, 6, 5, 2, 1, "#a6e0fa"); box(cd, 10, 12, 4, 1, "#a6e0fa"); px(cd, "#a6e0fa", (9, 13)); box(cd, 11, 3, 2, 1, "#56b2e4"); box(cd, 2, 11, 3, 1, "#56b2e4"); c.save(OUT / "tile-water.png")
