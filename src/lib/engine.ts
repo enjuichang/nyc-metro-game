@@ -3,6 +3,7 @@ import type { AttemptState } from "./attempt";
 import { areaAt } from "./cut";
 import { dailyPuzzle } from "./daily";
 import { bearingDeg, compass, distanceKm } from "./geo";
+import { withOriginals } from "./photos";
 import { complexById, getComplexes, getRegion } from "./region";
 import { matchGuess, stopsApart } from "./region.server";
 import { DAILY, dailyScore, hintMultiplier } from "./scoring";
@@ -94,10 +95,11 @@ export function view(state: AttemptState): DailyView {
   }).join("");
   const game = getRegion(state.r)!.gameName;
   const misses = guesses.filter((g) => !g.correct).length;
+  const ladder = withOriginals(p.ladder, state.r, p.answerId);
   const shareText = `${game} #${p.puzzleNo} · ${score.toLocaleString("en-US")}\n${squares}  (${solved ? `hint ${state.k}` : "missed"}${misses ? `, ${misses} miss${misses > 1 ? "es" : ""}` : ""})`;
   return {
     ...base,
-    hints: p.ladder,
+    hints: ladder,
     result: {
       score,
       solved,
@@ -105,7 +107,7 @@ export function view(state: AttemptState): DailyView {
       wrongGuesses: misses,
       answer: p.complex,
       neighborhood: p.features.neighborhood,
-      ladder: p.ladder,
+      ladder,
       shareText,
     },
   };

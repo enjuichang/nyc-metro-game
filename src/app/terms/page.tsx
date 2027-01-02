@@ -19,8 +19,8 @@ export default function TermsPage() {
         <p>Don&apos;t use bots, interfere with other players&apos; games, or try to break into or overload the service. We may remove scores or close accounts that do.</p>
       </section>
       <section>
-        <h2>Google Maps content</h2>
-        <p>The game may show Google Maps content, including Street View and satellite images. By using it you agree to the <a href="https://maps.google.com/help/terms_maps/">Google Maps/Google Earth Additional Terms of Service</a> and the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>. You may not copy, download or reuse those images outside the game.</p>
+        <h2>Photos</h2>
+        <p>The street and aerial photos belong to the people and agencies credited under each one. You can reuse them under the license linked there.</p>
       </section>
       <section>
         <h2>Accuracy and affiliation</h2>

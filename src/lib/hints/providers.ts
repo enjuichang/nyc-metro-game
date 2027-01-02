@@ -1,7 +1,8 @@
 import "server-only";
 import { getEnrichMeta, shareBelow, type ComplexFeatures, type PlaceCount } from "../region.server";
 import { getComplexes, getRoutes } from "../region";
-import { IMAGE_SIZE, imageryEnabled, imageryToken, type ImageryKind } from "../imagery";
+import { aerialToken, IMAGE_SIZE } from "../imagery";
+import { streetPhotos } from "../photos";
 import type { ComplexSummary, HintCategory, HintPayload } from "../types";
 
 export type HintContext = {
@@ -42,13 +43,6 @@ const ridershipSource = (region: string) => {
 };
 const routeLabel = (region: string, id: string) => getRoutes(region).find((r) => r.id === id)?.label ?? id;
 
-const googleImage = (region: string, complexId: string, kind: ImageryKind, alt: string) => ({
-  kind: "google_image" as const,
-  src: `/api/v1/imagery/${imageryToken({ region, complexId, kind })}`,
-  alt,
-  ...IMAGE_SIZE,
-});
-
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 const lateRiders = (hours: number[]) => sum(hours.slice(21)) + sum(hours.slice(0, 4));
 const clock = (h: number) => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
@@ -62,11 +56,22 @@ const PLACE_LABELS: Record<PlaceCount, string> = {
   playgrounds: "Playgrounds", basketball: "Basketball courts",
 };
 
-/** A Google image, when a key is set. */
-const photo = (id: string, kind: ImageryKind, title: string, alt: string, source: string, explain: string): HintProvider => ({
+const streetPhoto = (id: string, n: number, title: string, explain: string): HintProvider => ({
   id,
   category: "visual",
-  build: ({ region, complex }) => (imageryEnabled() ? { typeId: id, category: "visual", title, render: googleImage(region, complex.id, kind, alt), source, explain } : null),
+  build: ({ region, complex }) => {
+    const p = streetPhotos(region, complex.id)[n];
+    if (!p) return null;
+    const { by, source, year, license, licenseUrl } = p;
+    return {
+      typeId: id,
+      category: "visual",
+      title,
+      render: { kind: "photo", src: `/photos/${p.file}.webp`, alt: "Photo of a street near the station", width: 1600, height: 1000, cropped: true, closeUps: false, credit: { by, source, year, license, licenseUrl } },
+      source: p.source,
+      explain,
+    };
+  },
 });
 
 export const PROVIDERS: HintProvider[] = [
@@ -427,9 +432,23 @@ export const PROVIDERS: HintProvider[] = [
       };
     },
   },
-  photo("photo.street_view", "street", "The street outside", "Street View photo taken near the station, looking away from it", "Google Maps Street View", "Taken from the street spot closest to the station, looking away from it so the station's own signs are less likely to be in the picture."),
-  photo("map.satellite", "satellite", "The station from above", "Satellite image of the blocks around the station, without labels", "Google Maps", "The station is at the center of the picture. Street grids, rooftops, parks, water and elevated tracks all narrow down the part of the city."),
-  photo("photo.street_side", "street_side", "Same corner, turn your head", "Street View photo from the same spot as the first one, turned a quarter to the right", "Google Maps Street View", "Taken from the same spot as the first photo, a quarter turn to the right."),
+  streetPhoto("photo.street", 0, "A street nearby", "Taken within a few minutes' walk of the station. Buildings, shop signs and elevated tracks all narrow down the part of the city."),
+  streetPhoto("photo.street_2", 1, "Another street nearby", "Taken from a second spot within a few minutes' walk of the station."),
+  {
+    id: "photo.above",
+    category: "visual",
+    build: ({ region, complex }) => ({
+      typeId: "photo.above",
+      category: "visual",
+      title: "The station from above",
+      render: {
+        kind: "photo", src: `/api/v1/imagery/${aerialToken({ region, complexId: complex.id })}`, alt: "Aerial photo of the blocks around the station, without labels", ...IMAGE_SIZE, cropped: false, closeUps: true,
+        credit: { by: null, source: "City of New York", year: "2024", license: "CC BY 4.0", licenseUrl: "https://creativecommons.org/licenses/by/4.0/" },
+      },
+      source: "City of New York",
+      explain: "The station is at the center of the picture. Street grids, rooftops, parks, water and elevated tracks all point to the spot, so this hint comes last.",
+    }),
+  },
   {
     id: "give.lines",
     category: "giveaway",
@@ -458,7 +477,7 @@ export const PROVIDERS: HintProvider[] = [
         title: items.length > 1 ? "One stop away" : "The only station one stop away",
         render: { kind: "stat_list", items },
         source: GTFS,
-        explain: "The last hint names the neighboring stations, so every puzzle can be solved.",
+        explain: "These are the neighboring stations.",
       };
     },
   },

@@ -1,6 +1,6 @@
 import type { HintCategory, HintPayload } from "@/lib/types";
-import { GoogleImage } from "./GoogleImagery";
 import { LineMarkers } from "./LineMarker";
+import { Photo } from "./Photo";
 
 const CATEGORY: Record<HintCategory, { label: string; color: string }> = {
   demographic: { label: "Who lives here", color: "#c63a86" },
@@ -24,7 +24,8 @@ export function HintCard({ hint, step, showExplain = false, compact = false }: {
       </header>
       <div className="px-2 pb-3 pt-3">
         <HintBody hint={hint} />
-        <footer className="mt-3 text-sm text-muted">Source: {hint.source}</footer>
+        {/* A photo carries its own credit. */}
+        {hint.render.kind !== "photo" && <footer className="mt-3 text-sm text-muted">Source: {hint.source}</footer>}
         {showExplain && <p className="mt-2 border-2 border-[#e9c98b] bg-white p-2.5"><span className="font-bold">Why this hint? </span>{hint.explain}</p>}
       </div>
     </article>
@@ -70,9 +71,9 @@ function HintBody({ hint }: { hint: HintPayload }) {
           {r.caption && <p className="text-sm">{r.caption}</p>}
         </div>
       );
-    case "google_image":
+    case "photo":
       return (
-        <GoogleImage src={r.src} alt={r.alt} width={r.width} height={r.height}>
+        <Photo photo={r}>
           {hint.backup && (
             <>
               <p className="mb-3 text-muted">The photo couldn&apos;t be loaded, so here is a different clue.</p>
@@ -81,7 +82,7 @@ function HintBody({ hint }: { hint: HintPayload }) {
               <p className="mt-3 text-sm text-muted">Source for this clue: {hint.backup.source}</p>
             </>
           )}
-        </GoogleImage>
+        </Photo>
       );
     case "text":
       return <p>{r.body}</p>;

@@ -28,45 +28,33 @@ Each of the 8 hints also cuts the map in half and keeps the half with the statio
 53, 26, 13, 7 and 4 (`src/lib/cut.ts`). A cut always falls halfway between the stations that are left, so where it falls says nothing
 about the answer. `src/lib/ladderPick.ts` lists what each step can show:
 
-| Step | Shows | Without a Google key |
+| Step | Shows | When there's no photo |
 |---|---|---|
-| 1, 3, 5 | Street View, satellite, Street View turned a quarter | A transit, place or station fact |
-| 2 | Who lives, earns, commutes or votes here, or riders by hour | same |
+| 1, 3 | Two street photos from near the station | A transit fact |
+| 2, 5 | Who lives, earns, commutes or votes here, or riders by hour | same |
 | 4 | What's on the blocks, the skyline, or the station's rhythm | same |
 | 6 | Landmarks nearby, by name | same |
-| 7, 8 | The lines, then the next stops | same |
-
-If a photo can't be loaded, for example because the day's Google limit is used up, the step shows a fact instead.
-
-## Explore map
-
-`/explore/nyc` colors the land and every station by one statistic (income, race and ethnicity, people born outside the U.S., recent arrivals, commuting, riders, the 2024 vote)
-and filters stations by any of them. The statistics are listed in `METRICS` in `src/lib/explore.ts`, and their values come from
-`features.json` through `src/lib/explore.server.ts`. To add one, add an entry to each.
-The colors on the land come from `public/maps/nyc-stats.json`, a grid of 200 m squares made by `pipeline/build_stat_grid.py` from the same census files.
-Riders and the 2024 vote are not in it, so they color stations only. Color breaks are fixed, and all race
-and ethnicity groups share the same ones, so a shade always means the same share. These are the figures the hints use, so the page can
-also be used to look up a round's answer.
+| 7 | The lines | same |
+| 8 | The station from above | The next stops |
 
 ## Archive
 
 `/archive/nyc` lists today's puzzle and the past 7 days (`ARCHIVE_DAYS` in `src/lib/archive.ts`), all playable. The oldest
 one closes at midnight, New York time. Signed-in players also see older rounds they finished. A round started after its
 own day, or left open for more than 24 hours, is saved but never reaches the leaderboard. Guests' rounds are kept in one
-signed cookie per day for 8 days. Past puzzles use the same Google image hints, so they count toward the same daily limits.
+signed cookie per day for 8 days.
 
-## Street View and satellite images
+## Photos
 
-Both are optional: without `GOOGLE_MAPS_API_KEY` the ladder uses the other hints.
+Both kinds are openly licensed, so they can sit next to our own map, and neither needs a key. Each photo shows its credit
+and license on the card.
 
-1. In a Google Cloud project with billing on, enable **Street View Static API** and **Maps Static API**.
-2. Create an API key, restrict it to those two APIs, and put it in `GOOGLE_MAPS_API_KEY`. It stays on the server.
-3. Under APIs & Services → Quotas, set each API's daily request limit to 300, so a month stays under the 10,000 free images per API.
-   A full round uses 2 Street View images and 1 satellite image per player, so 300 a day covers about 150 full rounds. Each step a player zooms in on a photo is one more image.
-
-Rules from Google's terms that the code follows (`src/lib/imagery.ts`, `src/components/GoogleImagery.tsx`):
-images are fetched when a hint opens and never stored, cropped or altered, and a photo is never on screen together
-with the guess map, which is not a Google map. Players only see an encrypted image address, because Google's own contains the location.
+- **Street photos** come from [KartaView](https://kartaview.org) (CC BY-SA 4.0). `pipeline/build_photos.py` finds them, picks up to
+  two per station and saves cropped copies in `public/photos`, because KartaView's own server often fails to send one.
+  `pipeline/photos_skipped.txt` lists the ones taken out by hand: highways, night shots and anything that names the
+  station. The card links to the original only once the round is over, because that page shows the location.
+- **The view from above** is put together from the City's 2024 aerial photo tiles (CC BY 4.0) in `src/lib/imagery.ts`. Players only
+  see an encrypted address, because the tile addresses contain the location. Zooming in loads a sharper picture.
 
 ## Duels
 

@@ -1,21 +1,21 @@
 import "server-only";
 import { createCipheriv, createDecipheriv, createHmac } from "node:crypto";
-import { bearingDeg, distanceKm } from "./geo";
+import sharp from "sharp";
 import { complexById } from "./region";
 import { gameSecret } from "./secret";
 
 /**
- * Google Street View and satellite images for hints.
+ * The view from above, out of New York City's own 2024 aerial photos (NYC Office of Technology and Innovation, CC BY 4.0:
+ * https://github.com/CityOfNewYork/nyc-geo-metadata/blob/main/Metadata/Metadata_AerialImagery.md).
  *
- * Google's image URLs contain the coordinates, which would give the answer away, so the browser only ever
- * sees /api/v1/imagery/<token>, and the server fetches the image. The image is passed straight through:
- * Google's terms don't allow storing, altering or cropping it (the logo and copyright are part of the picture).
+ * The City serves them as map tiles, whose addresses contain the location. So the browser only ever sees
+ * /api/v1/imagery/<token>, and the server puts the picture together.
  */
-export type ImageryKind = "satellite" | "street" | "street_side";
-export type ImageryRef = { region: string; complexId: string; kind: ImageryKind };
+export type AerialRef = { region: string; complexId: string };
 
-const BASE = "https://maps.googleapis.com/maps/api";
-export const IMAGE_SIZE = { width: 640, height: 400 };
+const TILES: Record<string, string> = { nyc: "https://tiles.arcgis.com/tiles/yG5s3afENB5iO9fj/arcgis/rest/services/NYC_Orthos_2024/MapServer/tile" };
+const TILE = 256;
+export const IMAGE_SIZE = { width: 1280, height: 800 };
 
 /** A closer look at part of a picture: how many times closer, and its center as a fraction of the whole picture. */
 export type Zoom = { scale: number; x: number; y: number };
@@ -29,121 +29,68 @@ export function readZoom(q: URLSearchParams): Zoom | null {
   return (scale === 2 || scale === 4) && inside(x) && inside(y) ? { scale, x: x / (2 * scale), y: y / (2 * scale) } : null;
 }
 
-const RAD = Math.PI / 180;
-const PITCH = 5;
-/** Where to point the camera so the closer view shows that part of the 90-degree picture. */
-export function streetView(heading: number, z: Zoom) {
-  const right = 2 * z.x - 1;
-  const up = ((1 - 2 * z.y) * IMAGE_SIZE.height) / IMAGE_SIZE.width;
-  const ahead = Math.cos(PITCH * RAD) - up * Math.sin(PITCH * RAD);
-  const rise = Math.sin(PITCH * RAD) + up * Math.cos(PITCH * RAD);
-  const round = (n: number) => Math.round(n * 10) / 10;
-  return {
-    heading: (round(heading + Math.atan2(right, ahead) / RAD) + 360) % 360,
-    pitch: round(Math.atan2(rise, Math.hypot(right, ahead)) / RAD),
-    fov: round((2 * Math.atan(1 / z.scale)) / RAD),
-  };
-}
-
-const SATELLITE_ZOOM = 17;
-/** Center of the closer satellite view, in Web Mercator like Google's own tiles. */
-export function satelliteView(lat: number, lon: number, z: Zoom) {
-  const world = 256 * 2 ** SATELLITE_ZOOM;
-  const y = Math.log(Math.tan(Math.PI / 4 + (lat * RAD) / 2)) - ((z.y - 0.5) * IMAGE_SIZE.height * 2 * Math.PI) / world;
-  return {
-    center: `${((2 * Math.atan(Math.exp(y)) - Math.PI / 2) / RAD).toFixed(6)},${(lon + ((z.x - 0.5) * IMAGE_SIZE.width * 360) / world).toFixed(6)}`,
-    zoom: SATELLITE_ZOOM + Math.log2(z.scale),
-  };
-}
-
-const apiKey = () => process.env.GOOGLE_MAPS_API_KEY;
-/** Without a key the image hints don't exist and the ladder uses the other hints. */
-export const imageryEnabled = () => !!apiKey();
-
 const subkey = (use: string) => createHmac("sha256", gameSecret()).update(`imagery:${use}`).digest();
 
 /**
  * Encrypted, so the token says nothing about the station. The IV comes from the content, so a hint keeps
- * the same URL while a duel polls and the browser doesn't reload (and re-bill) the image every second.
+ * the same URL while a duel polls and the picture can be cached.
  */
-export function imageryToken(ref: ImageryRef) {
-  // Padded, so the token's length doesn't tell stations or kinds apart.
-  const plain = JSON.stringify([ref.region, ref.complexId, ref.kind]).padEnd(64);
+export function aerialToken(ref: AerialRef) {
+  // Padded, so the token's length doesn't tell stations apart.
+  const plain = JSON.stringify([ref.region, ref.complexId]).padEnd(64);
   const iv = createHmac("sha256", subkey("iv")).update(plain).digest().subarray(0, 12);
   const c = createCipheriv("aes-256-gcm", subkey("key"), iv);
   const body = Buffer.concat([c.update(plain, "utf8"), c.final()]);
   return Buffer.concat([iv, c.getAuthTag(), body]).toString("base64url");
 }
 
-export function readImageryToken(token: string): ImageryRef | null {
+export function readAerialToken(token: string): AerialRef | null {
   try {
     const b = Buffer.from(token, "base64url");
     const d = createDecipheriv("aes-256-gcm", subkey("key"), b.subarray(0, 12), { authTagLength: 16 });
     d.setAuthTag(b.subarray(12, 28));
-    const [region, complexId, kind] = JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()]).toString("utf8"));
-    return { region, complexId, kind };
+    const [region, complexId] = JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()]).toString("utf8"));
+    return { region, complexId };
   } catch {
     return null;
   }
 }
 
-const url = (path: string, params: Record<string, string | number>) =>
-  `${BASE}/${path}?${new URLSearchParams({ ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])), key: apiKey()! })}`;
-const get = (u: string) => fetch(u, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+/** The whole picture is drawn at this tile level. Each step closer is one level deeper, down to the City's deepest, 20. */
+const LEVEL = 18;
 
-type Pano = { id: string; lat: number; lon: number };
-
-/** The panorama Google returns for a point, if Google itself took it. */
-async function googlePano(lat: number, lon: number, radius: number): Promise<Pano | null> {
-  const res = await get(url("streetview/metadata", { location: `${lat.toFixed(6)},${lon.toFixed(6)}`, radius, source: "outdoor" }));
-  const m = (await res.json()) as { status: string; copyright?: string; pano_id?: string; location?: { lat: number; lng: number } };
-  if (m.status === "ZERO_RESULTS" || m.status === "NOT_FOUND") return null;
-  if (m.status !== "OK") throw new Error(`Street View metadata: ${m.status}`);
-  // source=outdoor still returns visitors' own uploads: platforms with the station name in huge letters, office hallways.
-  if (!/^©\s*(\d{4}\s+)?Google$/.test(m.copyright?.trim() ?? "") || !m.pano_id || !m.location) return null;
-  return { id: m.pano_id, lat: m.location.lat, lon: m.location.lng };
+/** The tiles that make up a view, and where each one goes in the picture. */
+export function tilesFor(lat: number, lon: number, zoom: Zoom) {
+  const z = LEVEL + Math.log2(zoom.scale);
+  const world = TILE * 2 ** z;
+  // Web Mercator, like the tiles.
+  const x = ((lon + 180) / 360) * world + (zoom.x - 0.5) * IMAGE_SIZE.width * zoom.scale;
+  const y = (0.5 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / (2 * Math.PI)) * world + (zoom.y - 0.5) * IMAGE_SIZE.height * zoom.scale;
+  const left = Math.round(x - IMAGE_SIZE.width / 2), top = Math.round(y - IMAGE_SIZE.height / 2);
+  const tiles: { z: number; x: number; y: number; left: number; top: number }[] = [];
+  for (let ty = Math.floor(top / TILE); ty * TILE < top + IMAGE_SIZE.height; ty++)
+    for (let tx = Math.floor(left / TILE); tx * TILE < left + IMAGE_SIZE.width; tx++) tiles.push({ z, x: tx, y: ty, left: tx * TILE - left, top: ty * TILE - top });
+  return tiles;
 }
 
-/**
- * Nearest street panorama taken by Google. Google returns only one panorama per point, so when an upload
- * hides the street, look from points around the station. Metadata requests are free.
- */
-export async function findPano(lat: number, lon: number): Promise<Pano | null> {
-  const here = await googlePano(lat, lon, 60);
-  if (here) return here;
-  for (const meters of [70, 140, 220]) {
-    const found = (
-      await Promise.all(
-        Array.from({ length: 8 }, (_, i) => {
-          const a = (i * Math.PI) / 4;
-          const dLat = (meters * Math.cos(a)) / 111_320;
-          const dLon = (meters * Math.sin(a)) / (111_320 * Math.cos((lat * Math.PI) / 180));
-          return googlePano(lat + dLat, lon + dLon, 40);
-        }),
-      )
-    ).filter((p) => p != null);
-    if (found.length) return found.sort((p, q) => distanceKm(lat, lon, p.lat, p.lon) - distanceKm(lat, lon, q.lat, q.lon))[0];
-  }
-  return null;
-}
-
-/** Fetch the image from Google. Null when Google has no picture for the place; throws when Google refuses. */
-export async function fetchImagery(ref: ImageryRef, zoom: Zoom = WHOLE): Promise<Response | null> {
+/** Null when there is no such station. Throws when the City's server doesn't send every tile. */
+export async function aerialPhoto(ref: AerialRef, zoom: Zoom = WHOLE): Promise<Buffer | null> {
   const c = complexById(ref.region, ref.complexId);
-  if (!c || !imageryEnabled()) return null;
-  const size = `${IMAGE_SIZE.width}x${IMAGE_SIZE.height}`;
-  let res: Response;
-  if (ref.kind === "satellite") {
-    res = await get(url("staticmap", { ...satelliteView(c.lat, c.lon, zoom), size, scale: 2, maptype: "satellite", format: "jpg" }));
-  } else {
-    const pano = await findPano(c.lat, c.lon);
-    if (!pano) return null;
-    // Look away from the station: entrance signs have its name on them, and Google's images can't be blurred.
-    const away = Math.round(bearingDeg(c.lat, c.lon, pano.lat, pano.lon));
-    const heading = ref.kind === "street_side" ? (away + 90) % 360 : away;
-    res = await get(url("streetview", { pano: pano.id, size, ...streetView(heading, zoom), return_error_code: "true" }));
-    if (res.status === 404) return null;
-  }
-  if (!res.ok || !res.headers.get("content-type")?.startsWith("image/")) throw new Error(`Google ${ref.kind} image: HTTP ${res.status}`);
-  return res;
+  const base = TILES[ref.region];
+  if (!c || !base) return null;
+  const tiles = tilesFor(c.lat, c.lon, zoom);
+  const parts = await Promise.all(
+    tiles.map(async (t) => {
+      const res = await fetch(`${base}/${t.z}/${t.y}/${t.x}`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+      if (!res.ok) throw new Error(`aerial tile: HTTP ${res.status}`);
+      return { input: Buffer.from(await res.arrayBuffer()), left: t.left, top: t.top };
+    }),
+  );
+  // sharp can't place a picture partly outside the frame, so lay the tiles out in full first and cut the frame from that.
+  const minLeft = Math.min(...parts.map((p) => p.left)), minTop = Math.min(...parts.map((p) => p.top));
+  const width = Math.max(...parts.map((p) => p.left)) + TILE - minLeft, height = Math.max(...parts.map((p) => p.top)) + TILE - minTop;
+  const sheet = await sharp({ create: { width, height, channels: 3, background: "#fff" } })
+    .composite(parts.map((p) => ({ input: p.input, left: p.left - minLeft, top: p.top - minTop })))
+    .removeAlpha().raw().toBuffer();
+  return sharp(sheet, { raw: { width, height, channels: 3 } }).extract({ left: -minLeft, top: -minTop, ...IMAGE_SIZE }).webp({ quality: 80 }).toBuffer();
 }

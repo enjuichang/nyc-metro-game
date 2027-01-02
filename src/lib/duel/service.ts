@@ -3,6 +3,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { dailyAnswerId, regionToday } from "../daily";
 import { areaAt } from "../cut";
 import { buildLadder } from "../ladder";
+import { withOriginals } from "../photos";
 import { distanceKm } from "../geo";
 import { complexById, getComplexes } from "../region";
 import { getFeatures, matchGuess } from "../region.server";
@@ -236,7 +237,7 @@ export function view(s: DuelState, seat: Seat | null) {
           no: last.no,
           answer: complexById(REGION, last.answerId),
           multiplier: last.multiplier,
-          ladder: ladder(last.answerId),
+          ladder: withOriginals(ladder(last.answerId), REGION, last.answerId),
           perSeat: last.perSeat.map((p) => ({ ...p, guesses: p.guesses.map((g) => complexById(REGION, g)).filter(Boolean) as ComplexSummary[] })),
         }
       : null,

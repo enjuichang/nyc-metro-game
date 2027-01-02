@@ -11,27 +11,25 @@ export const GuessMap = dynamic(() => import("./GuessMap").then((m) => m.GuessMa
 
 /**
  * The play area. On wide screens the map fills it and both columns float on top.
- * On phones the columns stack, and the map opens full screen with the guess box under it.
+ * On phones the columns stack under a small map that stays at the top, and the map can open full screen with the guess box under it.
  */
-export function GameStage({ map, left, right, mapOpen = false, onCloseMap, mapInFlow = false, photoChrome }: {
+export function GameStage({ map, left, right, mapOpen = false, onCloseMap, mapInFlow = false }: {
   map: React.ReactNode;
   left: React.ReactNode;
   right?: React.ReactNode;
   mapOpen?: boolean;
   onCloseMap?: () => void;
-  /** Show the map inline on phones (results) instead of on demand. */
+  /** On phones, let the map scroll away with the page (results) instead of keeping it in view. */
   mapInFlow?: boolean;
-  /** On wide screens, a photo hint grows until it meets the right column, or until the photo and this much around it fill the window's height. */
-  photoChrome?: string;
 }) {
   return (
-    <div className="relative flex flex-1 flex-col gap-4 p-4 lg:block lg:min-h-0 lg:overflow-hidden lg:p-0">
-      <div className={`${mapOpen ? "fixed inset-0 z-40" : mapInFlow ? "h-72 overflow-hidden border-[3px] border-ink" : "hidden"} lg:absolute lg:inset-0 lg:z-0 lg:block lg:h-auto lg:border-0`}>
+    <div data-stage className="relative flex flex-1 flex-col gap-4 p-4 lg:block lg:min-h-0 lg:overflow-hidden lg:p-0">
+      <div className={`${mapOpen ? "fixed inset-0 z-40" : `overflow-hidden border-[3px] border-ink ${mapInFlow ? "h-72" : "sticky top-2 z-20 h-52"}`} lg:absolute lg:inset-0 lg:z-0 lg:block lg:h-auto lg:border-0`}>
         {map}
         {mapOpen && <button onClick={onCloseMap} className="btn btn-plain absolute left-3 top-3 lg:hidden">Back to hints</button>}
       </div>
-      <section aria-live="polite" style={{ "--chrome": photoChrome } as React.CSSProperties} className={`space-y-4 lg:absolute lg:bottom-0 lg:left-0 lg:top-0 lg:w-[28.5rem] ${photoChrome ? "lg:has-[img]:w-[max(28.5rem,min(100%-23.25rem,(100dvh-var(--chrome))*1.6+4.6rem))]" : "xl:has-[img]:w-[44rem]"} lg:overflow-y-auto lg:p-5 lg:[scrollbar-width:none] lg:pointer-events-none lg:*:pointer-events-auto`}>{left}</section>
-      {right && <section className={`space-y-4 ${mapOpen ? "fixed inset-x-3 bottom-4 z-50 lg:inset-x-auto lg:bottom-auto" : ""} lg:absolute lg:right-5 lg:top-5 lg:z-10 lg:w-[22rem]`}>{right}</section>}
+      <section aria-live="polite" data-over-map="left" className="space-y-4 lg:absolute lg:bottom-0 lg:left-0 lg:top-0 lg:w-[28.5rem] lg:has-[img]:w-[max(28.5rem,50%)] lg:overflow-y-auto lg:p-5 lg:[scrollbar-width:none] lg:pointer-events-none lg:*:pointer-events-auto">{left}</section>
+      {right && <section data-over-map="right" className={`space-y-4 ${mapOpen ? "fixed inset-x-3 bottom-4 z-50 lg:inset-x-auto lg:bottom-auto" : ""} lg:absolute lg:right-5 lg:top-5 lg:z-10 lg:w-[22rem]`}>{right}</section>}
     </div>
   );
 }
