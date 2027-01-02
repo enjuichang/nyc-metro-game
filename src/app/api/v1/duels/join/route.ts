@@ -3,6 +3,7 @@ import { z } from "zod";
 import { currentUserId } from "@/lib/supabase/session";
 import { DuelError } from "@/lib/duel/engine";
 import { duelCookie, join, view } from "@/lib/duel/service";
+import { serverError } from "@/lib/http";
 
 const Body = z.object({ code: z.string().min(4).max(12), name: z.string().max(40) });
 
@@ -15,6 +16,6 @@ export async function POST(req: Request) {
     return Response.json(view(state, 1));
   } catch (e) {
     if (e instanceof DuelError) return Response.json({ error: e.code }, { status: e.code === "not_found" ? 404 : 409 });
-    throw e;
+    return serverError(e);
   }
 }

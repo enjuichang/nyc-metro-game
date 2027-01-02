@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { DuelError } from "@/lib/duel/engine";
 import { duelCookie, load, seatOf, view } from "@/lib/duel/service";
+import { serverError } from "@/lib/http";
 
 export async function GET(_req: Request, ctx: RouteContext<"/api/v1/duels/[id]">) {
   const { id } = await ctx.params;
@@ -11,6 +12,6 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/v1/duels/[id]">
     return Response.json(view(s, seat));
   } catch (e) {
     if (e instanceof DuelError) return Response.json({ error: e.code }, { status: e.code === "not_found" ? 404 : 409 });
-    throw e;
+    return serverError(e);
   }
 }

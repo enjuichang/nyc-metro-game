@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { readJson } from "@/lib/http";
 import { getComplexes } from "@/lib/region";
 import type { ComplexSummary, DailyResult, DailyView } from "@/lib/types";
 import { DAILY, hintMultiplier } from "@/lib/scoring";
@@ -32,8 +33,8 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
       setError(null);
       try {
         const res = await fetch(`/api/v1/daily/${region}/${action}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
-        const json = await res.json();
-        if (!res.ok) throw new Error(ERRORS[json.error] ?? "Something went wrong. Try again.");
+        const json = await readJson(res);
+        if (!res.ok) throw new Error(ERRORS[json.error] ?? "The game couldn't load or save your progress. Try again in a moment.");
         setView(json);
         setReread(null);
         return json as DailyView;
@@ -78,7 +79,12 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
   }, [canReveal, busy, call, selected, submitGuess]);
 
   if (!view) {
-    return <p className="p-8 text-lg font-bold">{error ?? "Boarding…"}</p>;
+    return (
+      <div className="p-8 text-lg font-bold" role={error ? "alert" : undefined}>
+        <p>{error ?? "Boarding…"}</p>
+        {error && <button onClick={() => call("start")} disabled={busy} className="btn mt-4">Try again</button>}
+      </div>
+    );
   }
 
   const pins: MapPin[] = [
