@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DuelView } from "@/lib/duel/service";
+import { readJson } from "@/lib/http";
 import { getComplexes, getRegion } from "@/lib/region";
 import type { ComplexSummary } from "@/lib/types";
 import { Pigeon, Rat, Signal, TickerTape } from "./art";
@@ -50,7 +51,7 @@ export function DuelMatch({ id }: { id: string }) {
       try {
         const sentAt = Date.now();
         const res = await fetch(`/api/v1/duels/${id}`, { cache: "no-store" });
-        const json = await res.json();
+        const json = await readJson(res);
         if (!stop) {
           if (res.ok) { misses = 0; apply(json, sentAt); setErr(null); }
           // A quick match can be announced a moment before it is saved, so allow a few misses.
@@ -71,7 +72,7 @@ export function DuelMatch({ id }: { id: string }) {
     if (!selected) return;
     const sentAt = Date.now();
     const res = await fetch(`/api/v1/duels/${id}/lock`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ complexId: selected.id }) });
-    const json = await res.json();
+    const json = await readJson(res);
     if (res.ok) { apply(json, sentAt); setSelected(null); setMapOpen(false); setErr(null); } else setErr(ERR[json.error] ?? "Couldn't lock in.");
   };
 
