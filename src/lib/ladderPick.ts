@@ -8,16 +8,17 @@ const PLACE = ["places.around", "places.skyline", "ridership.rhythm"];
 const TRANSIT = ["service.hourly_curve", "service.busyness_rank", "service.headways", "ridership.rank"];
 const STRUCTURE = ["service.late_night", "structure.complex"];
 
-/** `or` fills the step when the first list has nothing, as photos do without a Google key. */
+/** `or` fills the step when the first list has nothing, as for the stations without a street photo. */
 export const STEPS: { pick: string[]; or: string[] }[] = [
-  { pick: ["photo.street_view"], or: TRANSIT },
+  { pick: ["photo.street"], or: TRANSIT },
   { pick: DATA, or: TRANSIT },
-  { pick: ["map.satellite"], or: PLACE },
+  { pick: ["photo.street_2"], or: TRANSIT },
   { pick: PLACE, or: TRANSIT },
-  { pick: ["photo.street_side"], or: STRUCTURE },
+  { pick: DATA, or: STRUCTURE },
   { pick: ["places.landmarks"], or: [...STRUCTURE, ...PLACE] },
   { pick: ["give.lines"], or: [] },
-  { pick: ["give.next_stops"], or: [] },
+  // The view from above gives the most away, so it comes last.
+  { pick: ["photo.above"], or: ["give.next_stops"] },
 ];
 export const LADDER_STEPS = STEPS.length;
 

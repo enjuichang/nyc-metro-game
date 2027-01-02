@@ -225,6 +225,8 @@ export function GuessMap({ region = "nyc", complexes, center, pins, onPick, inte
       frame();
       // A small map on a phone is part of the page: one finger scrolls past it, two move the map.
       const gestures = () => { if (el.current!.clientHeight < 400) m.cooperativeGestures.enable(); else m.cooperativeGestures.disable(); };
+      // There, the map credits fold into their (i) button, so they don't cover the map.
+      m.once("load", () => { if (el.current && el.current.clientHeight < 400) el.current.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"); });
       gestures();
       m.on("resize", () => { frame(); gestures(); drawArea(); });
       // The left column is wider while it holds a photo.

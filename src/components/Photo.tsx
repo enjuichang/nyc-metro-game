@@ -1,64 +1,23 @@
 "use client";
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { HintPayload } from "@/lib/types";
-import { Street } from "./Street";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { HintRender } from "@/lib/types";
 
-/**
- * Google's terms (3.2.3(e)) don't allow Street View or satellite images on the same screen as a non-Google
- * map, and our guess map is OpenStreetMap. So a page shows either the photos or the map, with a switch.
- */
-type Panel = "photos" | "map";
-const PanelContext = createContext<{ panel: Panel; show: (p: Panel) => void }>({ panel: "photos", show: () => {} });
-
-const isPhoto = (h: HintPayload) => h.render.kind === "google_image";
-
-/**
- * `current` is the hint on screen. A photo hint opens the photos, and any other hint opens the map,
- * until the player switches.
- */
-export function usePanel(hints: HintPayload[], current: HintPayload | null, step: string | number) {
-  const [choice, setChoice] = useState<{ step: string | number; panel: Panel } | null>(null);
-  const hasPhotos = hints.some(isPhoto);
-  const panel: Panel = !hasPhotos ? "map" : choice?.step === step ? choice.panel : current && isPhoto(current) ? "photos" : "map";
-  return useMemo(() => ({ panel, show: (p: Panel) => setChoice({ step, panel: p }) }), [panel, step]);
-}
-
-export const PanelProvider = PanelContext.Provider;
-
-/**
- * Wraps the guess map. While a photo is showing, the map is hidden and the street stands in for it.
- * The map stays mounted, so it keeps its place and zoom when the player switches back.
- */
-export function MapSlot({ children }: { children: ReactNode }) {
-  const { panel, show } = useContext(PanelContext);
-  const photos = panel === "photos";
-  return (
-    <div className="relative h-full w-full">
-      <div className={`h-full w-full ${photos ? "invisible **:invisible!" : ""}`}>{children}</div>
-      {photos && (
-        <div className="absolute inset-0 flex">
-          <Street className="justify-center lg:items-end lg:justify-end lg:p-5">
-            <button onClick={() => show("map")} className="btn">Show the map instead</button>
-          </Street>
-        </div>
-      )}
-    </div>
-  );
-}
+type PhotoRender = Extract<HintRender, { kind: "photo" }>;
 
 /** `children` stands in for the picture when it can't be loaded. */
-export function GoogleImage({ src, alt, width, height, children }: { src: string; alt: string; width: number; height: number; children?: ReactNode }) {
-  const { panel, show } = useContext(PanelContext);
+export function Photo({ photo, children }: { photo: PhotoRender; children?: ReactNode }) {
   const [failed, setFailed] = useState(false);
   if (failed) return children || <p className="border-[3px] border-ink bg-white px-4 py-6 text-muted">This photo couldn&apos;t be loaded.</p>;
-  if (panel === "map") {
-    return (
-      <button onClick={() => show("photos")} className="btn btn-plain w-full !text-base">
-        Show the photo instead of the map
-      </button>
-    );
-  }
-  return <ZoomableImage src={src} alt={alt} width={width} height={height} onFail={() => { setFailed(true); show("map"); }} />;
+  const { by, source, year, license, licenseUrl, page } = photo.credit;
+  const where = `${source}${year ? `, ${year}` : ""}`;
+  return (
+    <>
+      <ZoomableImage {...photo} onFail={() => setFailed(true)} />
+      <p className="mt-3 text-sm text-muted">
+        Photo: {by && `${by}, `}{page ? <a href={page} target="_blank" rel="noreferrer">{where}</a> : where}{photo.cropped && ", cropped"}. License: <a href={licenseUrl} target="_blank" rel="noreferrer">{license}</a>
+      </p>
+    </>
+  );
 }
 
 /** x and y are the view's center as a fraction of the whole picture. */
@@ -74,18 +33,17 @@ function closer(v: View, x: number, y: number): View {
 }
 
 /**
- * Every view is its own complete picture from Google, so up close it is sharp and still carries Google's logo and
- * copyright. Each one is billed, so views are only fetched on request, and the ones passed through stay mounted for
- * the way back. While a view loads, the picture before it is enlarged in its place.
+ * Zooming in enlarges the picture. With `closeUps`, the server also has a sharper picture of each closer view, which
+ * replaces the enlarged one once it has loaded.
  */
-function ZoomableImage({ src, alt, width, height, onFail }: { src: string; alt: string; width: number; height: number; onFail: () => void }) {
+function ZoomableImage({ src, alt, width, height, closeUps, onFail }: PhotoRender & { onFail: () => void }) {
   const [views, setViews] = useState([WHOLE]);
   const [loaded, setLoaded] = useState<Record<string, boolean>>({});
   const [note, setNote] = useState("");
   const frame = useRef<HTMLDivElement>(null);
   const view = views[views.length - 1];
   const url = (v: View) => (v.scale === 1 ? src : `${src}?zoom=${v.scale}&x=${v.x * 2 * v.scale}&y=${v.y * 2 * v.scale}`);
-  const waiting = !loaded[url(view)];
+  const waiting = !loaded[closeUps ? url(view) : src];
 
   /** Zooms in on a point of the frame, given as fractions of it. */
   const zoomIn = (fx = 0.5, fy = 0.5) => {
@@ -126,12 +84,12 @@ function ZoomableImage({ src, alt, width, height, onFail }: { src: string; alt: 
         onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); zoomIn((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); }}
         className={`relative overflow-hidden border-[3px] border-ink bg-white ${view.scale < CLOSEST ? "cursor-zoom-in" : ""}`}
       >
-        {views.map((v, i) => {
+        {(closeUps ? views : views.slice(0, 1)).map((v, i) => {
           const rel = view.scale / v.scale;
           // Where the current view sits inside this picture.
           const at = (c: "x" | "y") => 0.5 + (view[c] - v[c]) * v.scale;
           return (
-            // A plain <img>: next/image would store and re-encode the picture, which Google's terms don't allow.
+            // A plain <img>: the pictures are already the right size and format.
             // eslint-disable-next-line @next/next/no-img-element
             <img
               key={url(v)}
@@ -146,7 +104,6 @@ function ZoomableImage({ src, alt, width, height, onFail }: { src: string; alt: 
             />
           );
         })}
-        {/* Top right, clear of Google's logo and copyright along the bottom. */}
         <div className="absolute right-2 top-2 flex flex-col gap-1.5" onClick={(e) => e.stopPropagation()}>
           <button onClick={() => zoomIn()} disabled={view.scale >= CLOSEST} aria-label="Zoom in" className="zoom-btn">+</button>
           <button onClick={zoomOut} disabled={view.scale === 1} aria-label="Zoom out" className="zoom-btn">−</button>

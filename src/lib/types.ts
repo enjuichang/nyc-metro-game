@@ -27,7 +27,13 @@ export type HintRender =
   | { kind: "line_chart"; series: { label: string; values: number[] }[]; xLabels: string[]; yLabel?: string }
   | { kind: "bars"; items: { label: string; value: number; display: string }[]; unit?: string }
   | { kind: "markers"; lines: string[]; caption?: string }
-  | { kind: "google_image"; src: string; alt: string; width: number; height: number }
+  | {
+      kind: "photo"; src: string; alt: string; width: number; height: number; cropped: boolean;
+      /** The server has sharper pictures for zooming in. */
+      closeUps: boolean;
+      /** `page` leads to the original, which shows where it was taken, so it's only there once the round is over. */
+      credit: { by: string | null; source: string; year: string | null; license: string; licenseUrl: string; page?: string };
+    }
   | { kind: "text"; body: string };
 
 export type HintPayload = {

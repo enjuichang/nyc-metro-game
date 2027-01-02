@@ -36,7 +36,6 @@ export default function PrivacyPage() {
           <li>Supabase stores accounts and game data, on servers in the United States.</li>
           <li>Google and Facebook handle sign-in if you choose them.</li>
           <li>OpenFreeMap provides the background map. Your browser loads it directly, so OpenFreeMap receives your IP address.</li>
-          <li>Google Maps provides Street View and satellite images where the game shows them. Our server fetches them, so Google doesn&apos;t receive your IP address from these images. Google Maps content is subject to the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</li>
         </ul>
       </section>
       <section id="delete">

@@ -18,6 +18,6 @@ export function buildLadder(ctx: HintContext, exclude: string[] = []): HintPaylo
   );
   return pickLadder(built.keys(), ctx.complex.id).map(({ id, spare }) => {
     const hint = built.get(id)!;
-    return hint.render.kind === "google_image" && spare ? { ...hint, backup: built.get(spare)! } : hint;
+    return hint.render.kind === "photo" && spare ? { ...hint, backup: built.get(spare)! } : hint;
   });
 }
