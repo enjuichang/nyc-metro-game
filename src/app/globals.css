@@ -154,6 +154,7 @@ body {
 .map-pixels canvas { image-rendering: pixelated; }
 .map-name { pointer-events: none; white-space: nowrap; font-family: var(--font-display); font-weight: 700; line-height: 1; }
 .map-borough { font-size: 28px; letter-spacing: 0.1em; color: #8a5a24; text-shadow: 2px 0 #fff3d0, -2px 0 #fff3d0, 0 2px #fff3d0, 0 -2px #fff3d0; }
+.map-place-name { position: absolute; top: 100%; left: 50%; width: max-content; max-width: 10rem; transform: translateX(-50%); white-space: normal; text-align: center; text-wrap: balance; font-size: 16px; color: #7a3f8f; text-shadow: 2px 0 #fff, -2px 0 #fff, 0 2px #fff, 0 -2px #fff, 1px 1px #fff, -1px -1px #fff; }
 .map-water { font-size: 20px; color: #1c5f96; }
 .map-station { font-size: 19px; width: max-content; max-width: 10.5rem; white-space: normal; text-align: center; text-wrap: balance; color: var(--ink); text-shadow: 2px 0 #fff, -2px 0 #fff, 0 2px #fff, 0 -2px #fff, 2px 2px #fff, -2px -2px #fff, 2px -2px #fff, -2px 2px #fff; }
 .btn.w-full { width: calc(100% - 6px); }
