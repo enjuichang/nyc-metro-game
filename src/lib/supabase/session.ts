@@ -14,8 +14,8 @@ export async function currentUserId() {
   return data.user?.id ?? null;
 }
 
-/** The user's two most recent daily states, newest first. */
-export async function loadDailyStates(userId: string, region: string): Promise<AttemptState[]> {
+/** The user's most recent daily states, newest first. */
+export async function loadDailyStates(userId: string, region: string, limit = 2): Promise<AttemptState[]> {
   const admin = adminClient();
   if (!admin) return [];
   const { data, error } = await admin
@@ -24,9 +24,24 @@ export async function loadDailyStates(userId: string, region: string): Promise<A
     .eq("user_id", userId)
     .eq("region_id", region)
     .order("puzzle_date", { ascending: false })
-    .limit(2);
+    .limit(limit);
   if (error) throw error;
   return (data ?? []).map((r) => r.state as AttemptState);
+}
+
+/** The user's state for one day's puzzle. */
+export async function loadDailyState(userId: string, region: string, date: string): Promise<AttemptState | null> {
+  const admin = adminClient();
+  if (!admin) return null;
+  const { data, error } = await admin
+    .from("daily_session")
+    .select("state")
+    .eq("user_id", userId)
+    .eq("region_id", region)
+    .eq("puzzle_date", date)
+    .maybeSingle();
+  if (error) throw error;
+  return (data?.state as AttemptState | undefined) ?? null;
 }
 
 export async function saveDailyState(userId: string, state: AttemptState) {

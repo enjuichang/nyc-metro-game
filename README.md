@@ -38,6 +38,13 @@ about the answer. `src/lib/ladderPick.ts` lists what each step can show:
 
 If a photo can't be loaded, for example because the day's Google limit is used up, the step shows a fact instead.
 
+## Archive
+
+`/archive/nyc` lists today's puzzle and the past 7 days (`ARCHIVE_DAYS` in `src/lib/archive.ts`), all playable. The oldest
+one closes at midnight, New York time. Signed-in players also see older rounds they finished. A round started after its
+own day, or left open for more than 24 hours, is saved but never reaches the leaderboard. Guests' rounds are kept in one
+signed cookie per day for 8 days. Past puzzles use the same Google image hints, so they count toward the same daily limits.
+
 ## Street View and satellite images
 
 Both are optional: without `GOOGLE_MAPS_API_KEY` the ladder uses the other hints.

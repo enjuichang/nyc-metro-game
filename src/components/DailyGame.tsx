@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { readJson } from "@/lib/http";
 import { inArea } from "@/lib/cut";
@@ -17,9 +18,10 @@ const ERRORS: Record<string, string> = {
   already_guessed: "You already guessed that station.",
   finished: "This round is over.",
   no_more_hints: "That was the last hint.",
+  puzzle_closed: "This puzzle has closed.",
 };
 
-export function DailyGame({ region, gameName, center }: { region: string; gameName: string; center: [number, number] }) {
+export function DailyGame({ region, gameName, center, date, past }: { region: string; gameName: string; center: [number, number]; /** One exact day, from the archive. Left out for the daily. */ date?: string; past?: boolean }) {
   const complexes = useMemo(() => getComplexes(region), [region]);
   const [view, setView] = useState<DailyView | null>(null);
   const [picked, setSelected] = useState<ComplexSummary | null>(null);
@@ -33,7 +35,7 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
       setBusy(true);
       setError(null);
       try {
-        const res = await fetch(`/api/v1/daily/${region}/${action}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
+        const res = await fetch(`/api/v1/daily/${region}/${action}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, date }) });
         const json = await readJson(res);
         if (!res.ok) throw new Error(ERRORS[json.error] ?? "The game couldn't load or save your progress. Try again in a moment.");
         setView(json);
@@ -46,7 +48,7 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
         setBusy(false);
       }
     },
-    [region],
+    [region, date],
   );
 
   useEffect(() => {
@@ -106,7 +108,7 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
   const guessed = view.guesses.map((g) => g.complexId);
 
   const worth = (n: number) => Math.round(DAILY.maxScore * hintMultiplier(n, view.totalSteps)).toLocaleString("en-US");
-  const dateText = new Date(view.date + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric" });
+  const dateText = new Date(view.date + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric" }) + (past ? ", from the archive" : "");
 
   return (
     <PanelProvider value={panel}>
@@ -131,7 +133,7 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
         onCloseMap={() => setMapOpen(false)}
         // The same map stays mounted through the result, so it flies to the answer.
         map={<MapSlot><GuessMap region={region} complexes={complexes} center={center} pins={pins} area={area} paused={panel.panel === "photos"} onPick={setSelected} interactive={!done} fitPins={!!done} /></MapSlot>}
-        left={done ? <ResultPanel r={done} /> : (
+        left={done ? <ResultPanel r={done} region={region} /> : (
           <>
             <HintCard key={showing} hint={view.hints[showing - 1]} step={showing} />
             <div className="flex flex-wrap items-center gap-3">
@@ -163,7 +165,7 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
   );
 }
 
-function ResultPanel({ r }: { r: DailyResult }) {
+function ResultPanel({ r, region }: { r: DailyResult; region: string }) {
   const [shown, setShown] = useState(0);
   const [copied, setCopied] = useState(false);
   /** The result as text to copy by hand, when the browser won't let us copy it. */
@@ -211,6 +213,7 @@ function ResultPanel({ r }: { r: DailyResult }) {
           {refused && <textarea readOnly rows={3} value={refused} aria-label="Your result, to copy" onFocus={(e) => e.target.select()} className="field mt-3 text-sm" />}
         </div>
       </div>
+      <div><Link href={`/archive/${region}`} className="btn btn-plain">Play a past day</Link></div>
       <h2 className="panel inline-block px-3 pb-0.5 pt-1.5 text-xl">All the hints</h2>
       {r.ladder.map((h, i) => (
         <HintCard key={h.typeId} hint={h} step={i + 1} showExplain compact />

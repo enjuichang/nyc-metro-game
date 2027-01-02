@@ -4,7 +4,7 @@ import { createHmac } from "node:crypto";
 import { getComplexes, getRegion } from "./region";
 import { getFeatures } from "./region.server";
 import { buildLadder } from "./ladder";
-
+import type { AttemptState } from "./attempt";
 
 /** Today's date (YYYY-MM-DD) in the region's time zone (doc 02 §1). */
 export function regionToday(region: string, now = new Date()) {
@@ -15,6 +15,11 @@ export function regionToday(region: string, now = new Date()) {
 export function puzzleNumber(region: string, date: string) {
   const epoch = getRegion(region)!.epoch;
   return Math.round((Date.parse(date) - Date.parse(epoch)) / 86400000) + 1;
+}
+
+/** A round counts for its day if it started that day and took at most 24 h (doc 02 §9). Late ones stay off the leaderboard. */
+export function playedLate(state: AttemptState, now = Date.now()) {
+  return regionToday(state.r, new Date(state.s)) > state.d || (state.e ?? now) - state.s > 86400000;
 }
 
 function seededShuffle<T>(items: T[], seed: string) {
