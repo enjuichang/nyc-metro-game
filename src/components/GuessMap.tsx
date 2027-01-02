@@ -23,9 +23,23 @@ export const NAMES: [string, "borough" | "water", number, number, number?][] = [
   ["Hudson River", "water", -73.95, 40.868, -62], ["Upper Bay", "water", -74.05, 40.668], ["Jamaica Bay", "water", -73.862, 40.606], ["Atlantic Ocean", "water", -73.9, 40.535],
 ];
 
-/** Space the floating panels cover on wide screens, so the city sits between them. */
+/**
+ * The space around the part of the map that nothing covers, so the city sits inside it. On wide screens that is either
+ * between the two floating columns or under the right one, whichever leaves the map bigger.
+ */
 function padding(el: HTMLElement, interactive = false) {
-  return el.clientWidth >= 1024 ? { top: 50, bottom: 50, left: 470, right: 410 } : { top: 70, bottom: interactive ? 250 : 60, left: 24, right: 24 };
+  const { clientWidth: w, clientHeight: h } = el;
+  if (h < 400) return { top: 20, bottom: 20, left: 20, right: 44 };
+  if (w < 1024) return { top: 70, bottom: interactive ? 250 : 60, left: 24, right: 24 };
+  const at = el.getBoundingClientRect();
+  const stage = el.closest("[data-stage]");
+  const box = (side: string) => stage?.querySelector(`[data-over-map=${side}]`)?.getBoundingClientRect();
+  const l = box("left"), r = box("right");
+  const left = (l ? l.right - at.left : 0) + 24;
+  const beside = { top: 50, bottom: 50, left, right: (r ? at.right - r.left : 0) + 40 };
+  const under = { top: (r ? r.bottom - at.top : 0) + 30, bottom: 40, left, right: 60 };
+  const room = (p: typeof beside) => Math.min(w - p.left - p.right, h - p.top - p.bottom);
+  return room(under) > room(beside) ? under : beside;
 }
 
 /** An <img>-like sprite element at a whole-number scale. */
@@ -86,7 +100,7 @@ export function nameElement(text: string, kind: "borough" | "water" | "station",
 }
 
 /** The game board: a drawn subway map with every station as a stop. Tapping picks the nearest station (doc 02 §5). */
-export function GuessMap({ region = "nyc", complexes, center, pins, onPick, interactive = true, fitPins = false, area = null, paused = false }: {
+export function GuessMap({ region = "nyc", complexes, center, pins, onPick, interactive = true, fitPins = false, area = null }: {
   region?: string;
   complexes: ComplexSummary[];
   center: [number, number];
@@ -96,15 +110,13 @@ export function GuessMap({ region = "nyc", complexes, center, pins, onPick, inte
   fitPins?: boolean;
   /** The piece of map still in play. The rest is covered up, and its stations can't be picked. */
   area?: Area | null;
-  /** The map is hidden behind a photo. A cut waits until it can be seen. */
-  paused?: boolean;
 }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MlMap | null>(null);
   const ready = useRef<{ Marker: typeof Marker } | null>(null);
   const markers = useRef(new Map<string, Marker>());
-  const latest = useRef({ pins, onPick, interactive, fitPins, area, paused });
-  useEffect(() => { latest.current = { pins, onPick, interactive, fitPins, area, paused }; });
+  const latest = useRef({ pins, onPick, interactive, fitPins, area });
+  useEffect(() => { latest.current = { pins, onPick, interactive, fitPins, area }; });
   const relabel = useRef<() => void>(() => {});
 
   const flight = useRef(0);
@@ -133,9 +145,10 @@ export function GuessMap({ region = "nyc", complexes, center, pins, onPick, inte
   const shownArea = useRef("");
   function drawArea() {
     const m = map.current;
-    const { area: a, paused: wait, fitPins: result, interactive: on } = latest.current;
-    if (!m || !ready.current || !el.current?.clientWidth || wait) return;
-    const key = JSON.stringify(a);
+    const { area: a, fitPins: result, interactive: on } = latest.current;
+    if (!m || !ready.current || !el.current?.clientWidth) return;
+    // A photo hint takes more of the screen, so the same piece has to be framed again.
+    const key = JSON.stringify([a, result ? 0 : padding(el.current, on).left, el.current.clientHeight < 400]);
     if (shownArea.current === key) return;
     const first = shownArea.current === "";
     shownArea.current = key;
@@ -188,13 +201,14 @@ export function GuessMap({ region = "nyc", complexes, center, pins, onPick, inte
   useEffect(() => {
     let cancelled = false;
     const live = markers.current;
+    let columns: ResizeObserver | undefined;
     (async () => {
       const ml = await import("maplibre-gl");
       ml.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
       if (cancelled || !el.current) return;
       const xs = complexes.map((c) => c.lon), ys = complexes.map((c) => c.lat);
       const all: [[number, number], [number, number]] = [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]];
-      const m = new ml.Map({ container: el.current, style: mapStyle(region), center, zoom: 10, minZoom: 8.5, maxZoom: 18, maxBounds: [[center[0] - 0.9, center[1] - 0.5], [center[0] + 0.75, center[1] + 0.5]], attributionControl: false, dragRotate: false, pitchWithRotate: false, pixelRatio: PIXELS });
+      const m = new ml.Map({ container: el.current, style: mapStyle(region), center, zoom: 10, minZoom: 8, maxZoom: 18, maxBounds: [[center[0] - 0.9, center[1] - 0.5], [center[0] + 0.75, center[1] + 0.5]], attributionControl: false, dragRotate: false, pitchWithRotate: false, pixelRatio: PIXELS });
       m.touchZoomRotate.disableRotation();
       map.current = m;
       // Pick the corner the floating panels leave free. Attribution has to stay visible.
@@ -209,7 +223,13 @@ export function GuessMap({ region = "nyc", complexes, center, pins, onPick, inte
         if (!latest.current.fitPins) m.fitBounds(all, { padding: padding(el.current, latest.current.interactive), animate: false });
       };
       frame();
-      m.on("resize", () => { frame(); drawArea(); });
+      // A small map on a phone is part of the page: one finger scrolls past it, two move the map.
+      const gestures = () => { if (el.current!.clientHeight < 400) m.cooperativeGestures.enable(); else m.cooperativeGestures.disable(); };
+      gestures();
+      m.on("resize", () => { frame(); gestures(); drawArea(); });
+      // The left column is wider while it holds a photo.
+      const column = el.current.closest("[data-stage]")?.querySelector("[data-over-map=left]");
+      if (column) { columns = new ResizeObserver(() => drawArea()); columns.observe(column); }
       m.on("moveend", () => { const want = sharpness(m.getZoom()); if (m.getPixelRatio() !== want) m.setPixelRatio(want); });
       m.on("load", () => {
         m.addSource("cut", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
@@ -318,6 +338,7 @@ export function GuessMap({ region = "nyc", complexes, center, pins, onPick, inte
     })();
     return () => {
       cancelled = true;
+      columns?.disconnect();
       map.current?.remove();
       map.current = null;
       ready.current = null;
@@ -331,7 +352,7 @@ export function GuessMap({ region = "nyc", complexes, center, pins, onPick, inte
   useEffect(drawPins, [pinKey, fitPins]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const areaKey = JSON.stringify(area);
-  useEffect(drawArea, [areaKey, paused]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(drawArea, [areaKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <div ref={el} className="map-pixels h-full w-full" role="application" aria-label="Subway map" />;
 }
