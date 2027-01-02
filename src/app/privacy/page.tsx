@@ -12,7 +12,7 @@ export default function PrivacyPage() {
       <section>
         <h2>What we collect</h2>
         <ul>
-          <li><strong>If you play as a guest:</strong> your progress in today&apos;s game, kept in a cookie on your device. If you play a duel, the name you type and the match itself are stored on our server.</li>
+          <li><strong>If you play as a guest:</strong> your progress in the last week of daily games, kept in cookies on your device. If you play a duel, the name you type and the match itself are stored on our server.</li>
           <li><strong>If you create an account with email:</strong> your email address, the display name you choose and your password. The password is stored only in hashed form, so we can&apos;t read it.</li>
           <li><strong>If you sign in with Google or Facebook:</strong> your name, email address and profile picture from that service. We never see your password there and we don&apos;t post anything.</li>
           <li><strong>When you play signed in:</strong> your guesses, scores, start and finish times, duels and duel rating.</li>
@@ -28,7 +28,7 @@ export default function PrivacyPage() {
       </section>
       <section>
         <h2>Cookies</h2>
-        <p>We use only the cookies the game needs: to keep you signed in, remember your daily game and hold your place in a duel. There are no advertising or analytics cookies.</p>
+        <p>We use only the cookies the game needs: to keep you signed in, remember your daily games and hold your place in a duel. There are no advertising or analytics cookies.</p>
       </section>
       <section>
         <h2>Services we rely on</h2>

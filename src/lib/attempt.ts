@@ -42,3 +42,15 @@ export function verify(token: string | undefined): AttemptState | null {
 }
 
 export const cookieName = (region: string) => `ns_daily_${region}`;
+/** Guests also keep one cookie per puzzle, so the archive remembers the days they played. */
+export const dayCookieName = (region: string, date: string) => `${cookieName(region)}_${date}`;
+
+type Jar = { get(name: string): { value: string } | undefined };
+/** This browser's attempt at one day's puzzle. */
+export function cookieAttempt(jar: Jar, region: string, date: string) {
+  for (const name of [dayCookieName(region, date), cookieName(region)]) {
+    const s = verify(jar.get(name)?.value);
+    if (s && s.r === region && s.d === date) return s;
+  }
+  return null;
+}

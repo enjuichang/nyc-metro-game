@@ -22,6 +22,13 @@ The daily game works with no database: guest attempts are kept in a signed, http
 4. Authentication → URL configuration: add `http://localhost:3000/auth/callback` and your production `/auth/callback` URL.
 5. Put the project URL, publishable key and secret key in `.env.local` (see `.env.example`).
 
+## Archive
+
+`/archive/nyc` lists today's puzzle and the past 7 days (`ARCHIVE_DAYS` in `src/lib/archive.ts`), all playable. The oldest
+one closes at midnight, New York time. Signed-in players also see older rounds they finished. A round started after its
+own day, or left open for more than 24 hours, is saved but never reaches the leaderboard. Guests' rounds are kept in one
+signed cookie per day for 8 days. Past puzzles use the same Google image hints, so they count toward the same daily limits.
+
 ## Street View and satellite images
 
 Both are optional: without `GOOGLE_MAPS_API_KEY` the ladder uses the other hints.
