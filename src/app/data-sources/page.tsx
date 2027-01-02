@@ -1,4 +1,7 @@
+import type { Metadata } from "next";
 import { Page } from "@/components/Page";
+
+export const metadata: Metadata = { title: "Data sources · Next Stop" };
 
 export default function DataSources() {
   return (

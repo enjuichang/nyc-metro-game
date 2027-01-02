@@ -1,4 +1,5 @@
 "use client";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -17,6 +18,7 @@ const SOCIAL = [
     icon: <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden><path fill="#0866FF" d="M24 12a12 12 0 1 0-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.8v8.4A12 12 0 0 0 24 12z"/></svg>,
   },
 ] as const;
+const OFFLINE = "Couldn't reach the sign-in service. Check your connection and try again.";
 type Social = (typeof SOCIAL)[number]["id"];
 
 /** Which social logins are switched on in Supabase, so a button never leads to a "provider is not enabled" error. */
@@ -59,13 +61,13 @@ export function LoginForm() {
     if (mode === "signin") {
       const { error } = await sb.auth.signInWithPassword({ email, password });
       // One message for every failure, so accounts can't be enumerated (doc 08 §7).
-      if (error) setMsg("Invalid email or password.");
+      if (error) setMsg(isAuthRetryableFetchError(error) ? OFFLINE : "Invalid email or password.");
       else { router.push("/daily/nyc"); router.refresh(); }
     } else {
       if (!name.trim()) { setMsg("Choose a display name."); setBusy(false); return; }
       if (password.length < 10) { setMsg("Use at least 10 characters."); setBusy(false); return; }
       const { error } = await sb.auth.signUp({ email, password, options: { data: { full_name: name.trim() }, emailRedirectTo: `${location.origin}/auth/callback?next=/daily/nyc` } });
-      setMsg(error ? error.message : "Check your email for a link to confirm your account.");
+      setMsg(error ? (isAuthRetryableFetchError(error) ? OFFLINE : error.message) : "Check your email for a link to confirm your account.");
     }
     setBusy(false);
   };
@@ -87,14 +89,14 @@ export function LoginForm() {
       )}
       <form onSubmit={submit} className="space-y-3">
         {mode === "signup" && (
-          <input required maxLength={40} autoComplete="nickname" placeholder="Display name (shown on the leaderboard)" value={name} onChange={(e) => setName(e.target.value)} className="field" />
+          <input required maxLength={40} autoComplete="nickname" aria-label="Display name" placeholder="Display name (shown on the leaderboard)" value={name} onChange={(e) => setName(e.target.value)} className="field" />
         )}
-        <input type="email" required autoComplete="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="field" />
-        <input type="password" required autoComplete={mode === "signin" ? "current-password" : "new-password"} placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} className="field" />
+        <input type="email" required autoComplete="email" aria-label="Email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="field" />
+        <input type="password" required autoComplete={mode === "signin" ? "current-password" : "new-password"} aria-label="Password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} className="field" />
         <button disabled={busy} className="btn btn-go w-full">{mode === "signin" ? "Sign in" : "Create account"}</button>
       </form>
       {msg && <p className="font-bold" role="status">{msg}</p>}
-      <button className="font-bold text-accent underline underline-offset-4" onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>
+      <button className="font-bold text-accent underline underline-offset-4" onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setMsg(null); }}>
         {mode === "signin" ? "New here? Create an account" : "Have an account? Sign in"}
       </button>
       <p className="text-sm text-muted">

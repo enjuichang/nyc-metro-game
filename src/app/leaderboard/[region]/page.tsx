@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -6,6 +7,8 @@ import { cookieName, verify } from "@/lib/attempt";
 import { regionToday } from "@/lib/daily";
 import { REGIONS, getRegion } from "@/lib/region";
 import { adminClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "Today's leaderboard · Next Stop" };
 
 export function generateStaticParams() {
   return Object.keys(REGIONS).map((region) => ({ region }));
@@ -48,7 +51,7 @@ async function Board({ region }: { region: string }) {
     .order("rank")
     .limit(100);
   // No spoilers: details show only after you finish today's puzzle (doc 09 §2).
-  if (!finished) return <p className="mt-6">{count ?? 0} players have finished today. Finish yours to see the board.</p>;
+  if (!finished) return <p className="mt-6">{count === 1 ? "1 player has" : `${count ?? 0} players have`} finished today. Finish yours to see the board.</p>;
   return (
     <table className="mt-4 w-full text-left">
       <thead className="border-b-[3px] border-ink">

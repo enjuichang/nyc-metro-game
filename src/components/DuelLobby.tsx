@@ -6,6 +6,18 @@ import { Street } from "./Street";
 
 const ERR: Record<string, string> = { not_found: "No match with that code.", match_full: "That match already has two players.", bad_request: "Check the code and your name." };
 
+type Reply = { error?: string; id?: string; ticket?: string; matchId?: string | null };
+
+/** Never throws: status 0 means the server couldn't be reached. */
+async function request(path: string, init: RequestInit): Promise<{ status: number; json: Reply }> {
+  try {
+    const res = await fetch(path, init);
+    return { status: res.status, json: await res.json().catch(() => ({})) };
+  } catch {
+    return { status: 0, json: {} };
+  }
+}
+
 export function DuelLobby() {
   const router = useRouter();
   const [name, setName] = useState("");
@@ -23,40 +35,38 @@ export function DuelLobby() {
     const t0 = Date.now();
     const poll = setInterval(async () => {
       setWaited(Math.floor((Date.now() - t0) / 1000));
-      const res = await fetch(`/api/v1/matchmaking/${ticket}`, { cache: "no-store" });
-      const json = await res.json().catch(() => ({}));
+      const { status, json } = await request(`/api/v1/matchmaking/${ticket}`, { cache: "no-store" });
       if (stop) return;
       if (json.matchId) router.push(`/duel/${json.matchId}`);
-      else if (!res.ok) { setTicket(null); setError("The queue lost your spot. Try again."); }
+      // Only a missing ticket is final. Anything else is a blip, so ask again next second.
+      else if (status === 404) { setTicket(null); setError("The queue lost your spot. Try again."); }
     }, 1000);
-    const leave = () => navigator.sendBeacon?.(`/api/v1/matchmaking/${ticket}`);
+    // Leaving by any route gives the spot up, so nobody gets paired with an empty chair. The server keeps tickets that are already matched.
+    const leave = () => navigator.sendBeacon(`/api/v1/matchmaking/${ticket}`);
     window.addEventListener("pagehide", leave);
-    return () => { stop = true; clearInterval(poll); window.removeEventListener("pagehide", leave); };
+    return () => { stop = true; clearInterval(poll); window.removeEventListener("pagehide", leave); leave(); };
   }, [ticket, router]);
 
-  const quick = async () => {
+  const post = async (path: string, body: object) => {
     setBusy(true);
     setError(null);
-    const res = await fetch("/api/v1/matchmaking", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name }) });
-    const json = await res.json().catch(() => ({}));
+    const { status, json } = await request(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    // On success the buttons stay off until the match opens, so a second click can't start another one.
+    if (status >= 200 && status < 300) return json;
     setBusy(false);
-    if (!res.ok) { setError("Couldn't join the queue."); return; }
-    if (json.matchId) router.push(`/duel/${json.matchId}`);
-    else { setWaited(0); setTicket(json.ticket); }
+    setError(status === 0 ? "Couldn't reach the game. Check your connection and try again." : ERR[json.error ?? ""] ?? "Something went wrong. Try again in a moment.");
+    return null;
   };
 
-  const cancel = async () => {
-    if (ticket) await fetch(`/api/v1/matchmaking/${ticket}`, { method: "DELETE" });
-    setTicket(null);
+  const quick = async () => {
+    const json = await post("/api/v1/matchmaking", { name });
+    if (json?.matchId) router.push(`/duel/${json.matchId}`);
+    else if (json?.ticket) { setBusy(false); setWaited(0); setTicket(json.ticket); }
   };
 
   const go = async (path: string, body: object) => {
-    setBusy(true);
-    setError(null);
-    const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) { setError(ERR[json.error] ?? "Something went wrong."); setBusy(false); return; }
-    router.push(`/duel/${json.id}`);
+    const json = await post(path, body);
+    if (json) router.push(`/duel/${json.id}`);
   };
 
   return (
@@ -77,7 +87,7 @@ export function DuelLobby() {
             {ticket ? (
               <div className="flex items-center justify-between gap-3">
                 <span aria-live="polite" className="font-bold">Looking for an opponent… {waited}s</span>
-                <button onClick={cancel} className="btn btn-plain">Cancel</button>
+                <button onClick={() => setTicket(null)} className="btn btn-plain">Cancel</button>
               </div>
             ) : (
               <button disabled={busy} onClick={quick} className="btn w-full !text-2xl">Find an opponent</button>

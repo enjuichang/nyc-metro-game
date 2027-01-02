@@ -29,7 +29,7 @@ const COMPLEXES: Record<string, ComplexSummary[]> = { nyc: complexesNyc as Compl
 const ROUTES: Record<string, RouteMeta[]> = { nyc: routesNyc as RouteMeta[] };
 
 export function getRegion(id: string) {
-  return REGIONS[id] ?? null;
+  return Object.hasOwn(REGIONS, id) ? REGIONS[id] : null;
 }
 export function getComplexes(region: string) {
   return COMPLEXES[region] ?? [];
