@@ -1,30 +1,26 @@
 import type { HintCategory, HintPayload } from "@/lib/types";
-import { Sprite } from "./art";
 import { GoogleImage } from "./GoogleImagery";
 import { LineMarkers } from "./LineMarker";
 
-const CATEGORY: Record<HintCategory, { label: string; color: string; face: string }> = {
-  demographic: { label: "Who lives here", color: "#c63a86", face: "neighbor" },
-  civic: { label: "Civic life", color: "#1c62c4", face: "pollworker" },
-  socioeconomic: { label: "Work and money", color: "#0b7a4b", face: "vendor" },
-  transit_stats: { label: "By the numbers", color: "#d93a22", face: "cat" },
-  transit_structure: { label: "On the line", color: "#6d45c4", face: "conductor" },
-  built_env: { label: "On the street", color: "#c2660a", face: "builder" },
-  visual: { label: "Take a look", color: "#0b7f95", face: "tourist" },
-  giveaway: { label: "Giveaway", color: "#1b2147", face: "cabbie" },
+const CATEGORY: Record<HintCategory, { label: string; color: string }> = {
+  demographic: { label: "Who lives here", color: "#c63a86" },
+  civic: { label: "Civic life", color: "#1c62c4" },
+  socioeconomic: { label: "Work and money", color: "#0b7a4b" },
+  transit_stats: { label: "By the numbers", color: "#d93a22" },
+  transit_structure: { label: "On the line", color: "#6d45c4" },
+  built_env: { label: "On the street", color: "#c2660a" },
+  visual: { label: "Take a look", color: "#0b7f95" },
+  giveaway: { label: "Giveaway", color: "#1b2147" },
 };
 
-/** A clue in a dialogue box. Each category is told by its own New Yorker. */
+/** A clue. The colored tag says what kind it is. */
 export function HintCard({ hint, step, showExplain = false, compact = false }: { hint: HintPayload; step: number; showExplain?: boolean; compact?: boolean }) {
   const cat = CATEGORY[hint.category];
   return (
     <article className="panel drop-in overflow-hidden p-1.5" style={{ "--a": cat.color } as React.CSSProperties}>
-      <header className="flex items-stretch gap-3 p-2 pb-0">
-        <Sprite name={`npc-${cat.face}`} className={`box-content shrink-0 border-[3px] border-ink ${compact ? "h-10 w-10" : "h-20 w-20"}`} />
-        <div className="min-w-0 flex-1">
-          <p className="inline-block border-[3px] border-ink bg-(--a) px-2 text-base font-semibold text-white">Hint {step}: {cat.label}</p>
-          <h3 className={`mt-1.5 leading-none ${compact ? "text-lg" : "text-2xl"}`}>{hint.title}</h3>
-        </div>
+      <header className="p-2 pb-0">
+        <p className="inline-block border-[3px] border-ink bg-(--a) px-2 text-base font-semibold text-white">Hint {step}: {cat.label}</p>
+        <h3 className={`mt-1.5 leading-none ${compact ? "text-lg" : "text-2xl"}`}>{hint.title}</h3>
       </header>
       <div className="px-2 pb-3 pt-3">
         <HintBody hint={hint} />
@@ -42,7 +38,7 @@ function HintBody({ hint }: { hint: HintPayload }) {
       return (
         <dl className="grid gap-2 sm:grid-cols-2">
           {r.items.map((i) => (
-            <div key={i.label} className="border-[3px] border-ink bg-white px-3 py-2 sm:odd:last:col-span-2">
+            <div key={`${i.label} ${i.value}`} className="border-[3px] border-ink bg-white px-3 py-2 sm:odd:last:col-span-2">
               <dt className="text-sm leading-tight text-muted">{i.label}</dt>
               <dd className="mt-1 font-display text-2xl font-bold leading-tight">{i.value}</dd>
             </div>
@@ -75,7 +71,18 @@ function HintBody({ hint }: { hint: HintPayload }) {
         </div>
       );
     case "google_image":
-      return <GoogleImage src={r.src} alt={r.alt} width={r.width} height={r.height} />;
+      return (
+        <GoogleImage src={r.src} alt={r.alt} width={r.width} height={r.height}>
+          {hint.backup && (
+            <>
+              <p className="mb-3 text-muted">The photo couldn&apos;t be loaded, so here is a different clue.</p>
+              <h3 className="mb-2 text-xl leading-none">{hint.backup.title}</h3>
+              <HintBody hint={hint.backup} />
+              <p className="mt-3 text-sm text-muted">Source for this clue: {hint.backup.source}</p>
+            </>
+          )}
+        </GoogleImage>
+      );
     case "text":
       return <p>{r.body}</p>;
   }

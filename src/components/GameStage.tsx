@@ -28,7 +28,7 @@ export function GameStage({ map, left, right, mapOpen = false, onCloseMap, mapIn
         {map}
         {mapOpen && <button onClick={onCloseMap} className="btn btn-plain absolute left-3 top-3 lg:hidden">Back to hints</button>}
       </div>
-      <section aria-live="polite" className="space-y-4 lg:absolute lg:bottom-0 lg:left-0 lg:top-0 lg:w-[28.5rem] xl:has-[img]:w-[38rem] lg:overflow-y-auto lg:p-5 lg:[scrollbar-width:none] lg:pointer-events-none lg:*:pointer-events-auto">{left}</section>
+      <section aria-live="polite" className="space-y-4 lg:absolute lg:bottom-0 lg:left-0 lg:top-0 lg:w-[28.5rem] xl:has-[img]:w-[44rem] lg:overflow-y-auto lg:p-5 lg:[scrollbar-width:none] lg:pointer-events-none lg:*:pointer-events-auto">{left}</section>
       {right && <section className={`space-y-4 ${mapOpen ? "fixed inset-x-3 bottom-4 z-50 lg:inset-x-auto lg:bottom-auto" : ""} lg:absolute lg:right-5 lg:top-5 lg:z-10 lg:w-[22rem]`}>{right}</section>}
     </div>
   );

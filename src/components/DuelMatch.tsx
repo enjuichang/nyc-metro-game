@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DuelView } from "@/lib/duel/service";
 import { readJson } from "@/lib/http";
+import { inArea } from "@/lib/cut";
 import { getComplexes, getRegion } from "@/lib/region";
 import type { ComplexSummary } from "@/lib/types";
 import { Pigeon, Rat, Signal, TickerTape } from "./art";
@@ -23,9 +24,10 @@ export function DuelMatch({ id }: { id: string }) {
   const center = getRegion("nyc")!.center;
   const [v, setV] = useState<DuelView | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [selected, setSelected] = useState<ComplexSummary | null>(null);
+  const [picked, setSelected] = useState<ComplexSummary | null>(null);
   const [now, setNow] = useState(0);
   const offset = useRef(0);
+  const sending = useRef(false);
   const [copied, setCopied] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   // Remember which stage a reread belongs to, so a new hint always shows itself.
@@ -68,17 +70,29 @@ export function DuelMatch({ id }: { id: string }) {
     return () => { stop = true; clearInterval(poll); clearInterval(clock); };
   }, [id, apply, finished]);
 
+  const area = v?.round?.area ?? null;
+  const onMap = complexes.filter((c) => inArea(area, c));
+  // A new hint can cut away the station that was picked.
+  const selected = picked && inArea(area, picked) ? picked : null;
+
   const lockInGuess = async () => {
-    if (!selected) return;
-    const sentAt = Date.now();
-    const res = await fetch(`/api/v1/duels/${id}/lock`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ complexId: selected.id }) });
-    const json = await readJson(res);
-    if (res.ok) { apply(json, sentAt); setSelected(null); setMapOpen(false); setErr(null); } else setErr(ERR[json.error] ?? "Couldn't lock in.");
+    if (!selected || sending.current) return;
+    sending.current = true;
+    try {
+      const sentAt = Date.now();
+      const res = await fetch(`/api/v1/duels/${id}/lock`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ complexId: selected.id }) });
+      const json = await readJson(res);
+      if (res.ok) { apply(json, sentAt); setSelected(null); setMapOpen(false); setErr(null); } else setErr(ERR[json.error] ?? "Couldn't lock in.");
+    } catch {
+      setErr("No connection. Try to lock in again.");
+    } finally {
+      sending.current = false;
+    }
   };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (document.activeElement?.tagName === "INPUT") return;
+      if (document.activeElement?.tagName === "INPUT" || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
       if ((e.key === "l" || e.key === "L") && selected) lockInGuess();
     };
     window.addEventListener("keydown", onKey);
@@ -109,7 +123,8 @@ export function DuelMatch({ id }: { id: string }) {
         <div className="mt-3 flex justify-center gap-1.5" aria-label={`Code ${v.code}`}>
           {[...(v.code ?? "")].map((ch, i) => <span key={i} aria-hidden className="w-11 border-[3px] border-ink bg-go text-center font-display text-4xl text-white">{ch}</span>)}
         </div>
-        <button className="btn mt-5" onClick={async () => { await navigator.clipboard.writeText(`Duel me on Next Stop: ${location.origin}/duel?code=${v.code} (code ${v.code})`); setCopied(true); }}>{copied ? "Copied!" : "Copy invite"}</button>
+        <button className="btn mt-5" onClick={async () => { try { await navigator.clipboard.writeText(`Duel me on Next Stop: ${location.origin}/duel?code=${v.code} (code ${v.code})`); setCopied(true); } catch { setErr("Your browser didn't allow copying. Send them the code above."); } }}>{copied ? "Copied!" : "Copy invite"}</button>
+        {err && <p className="mt-3 font-bold text-stop" role="alert">{err}</p>}
         <p className="mt-4 text-muted">The match starts as soon as they join.</p>
       </Notice>
     );
@@ -148,7 +163,7 @@ export function DuelMatch({ id }: { id: string }) {
       <GameStage
         mapOpen={mapOpen && canGuess}
         onCloseMap={() => setMapOpen(false)}
-        map={<MapSlot><GuessMap complexes={complexes} center={center} interactive={canGuess} pins={[
+        map={<MapSlot><GuessMap complexes={complexes} center={center} area={area} paused={panel.panel === "photos"} interactive={canGuess} pins={[
           ...r.myGuesses.map((g) => ({ id: g.complexId, kind: g.correct ? ("right" as const) : ("wrong" as const) })),
           ...(selected ? [{ id: selected.id, kind: "selected" as const }] : []),
         ]} onPick={setSelected} /></MapSlot>}
@@ -169,7 +184,7 @@ export function DuelMatch({ id }: { id: string }) {
         right={
           <>
             {status ? <p className={`panel p-4 text-lg font-bold ${r.iSolved ? "!bg-go text-white" : ""}`}>{status}</p> : (
-              <GuessBox complexes={complexes} selected={selected} onPick={setSelected} onConfirm={lockInGuess} confirmLabel="Lock in" exclude={r.myGuesses.map((g) => g.complexId)} stop>
+              <GuessBox complexes={onMap} total={complexes.length} selected={selected} onPick={setSelected} onConfirm={lockInGuess} confirmLabel="Lock in" exclude={r.myGuesses.map((g) => g.complexId)} stop>
                 {mapOpen && <div className="flex items-center gap-3 font-bold lg:hidden"><Signal go={!rushed && left > 10} seconds={left} className="text-xl" />{rushed ? "Opponent locked in!" : "Time left"}</div>}
                 {!mapOpen && <button className="btn btn-plain w-full !text-base lg:hidden" onClick={() => setMapOpen(true)}>Pick on the map</button>}
               </GuessBox>

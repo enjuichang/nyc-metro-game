@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { readJson } from "@/lib/http";
+import { inArea } from "@/lib/cut";
 import { getComplexes } from "@/lib/region";
 import type { ComplexSummary, DailyResult, DailyView } from "@/lib/types";
 import { DAILY, hintMultiplier } from "@/lib/scoring";
@@ -21,7 +22,7 @@ const ERRORS: Record<string, string> = {
 export function DailyGame({ region, gameName, center }: { region: string; gameName: string; center: [number, number] }) {
   const complexes = useMemo(() => getComplexes(region), [region]);
   const [view, setView] = useState<DailyView | null>(null);
-  const [selected, setSelected] = useState<ComplexSummary | null>(null);
+  const [picked, setSelected] = useState<ComplexSummary | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
@@ -39,7 +40,8 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
         setReread(null);
         return json as DailyView;
       } catch (e) {
-        setError((e as Error).message);
+        // fetch itself throws a TypeError when there's no connection.
+        setError(e instanceof TypeError ? "No connection. Check your internet and try again." : (e as Error).message);
       } finally {
         setBusy(false);
       }
@@ -52,9 +54,15 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
     queueMicrotask(() => void call("start"));
   }, [call]);
 
+  const area = view?.area ?? null;
+  const onMap = useMemo(() => complexes.filter((c) => inArea(area, c)), [complexes, area]);
+  // A new hint can cut away the station that was picked.
+  const selected = picked && inArea(area, picked) ? picked : null;
+
   const submitGuess = useCallback(async () => {
     if (!selected) return;
-    await call("guess", { complexId: selected.id });
+    // Keep the pick when the guess didn't go through, so it can be sent again.
+    if (!(await call("guess", { complexId: selected.id }))) return;
     setSelected(null);
     setMapOpen(false);
   }, [call, selected]);
@@ -70,9 +78,10 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
   const canReveal = !!view && !view.finished && view.hints.length < view.totalSteps;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (document.activeElement?.tagName === "INPUT") return;
+      const on = document.activeElement?.tagName;
+      if (on === "INPUT" || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
       if ((e.key === "h" || e.key === "H") && canReveal && !busy) call("reveal");
-      if (e.key === "Enter" && selected && !busy) submitGuess();
+      if (e.key === "Enter" && on !== "BUTTON" && on !== "A" && on !== "SUMMARY" && selected && !busy) submitGuess();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -92,6 +101,8 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
     ...(selected ? [{ id: selected.id, kind: "selected" as const }] : []),
     ...(view.result ? [{ id: view.result.answer.id, kind: "answer" as const }] : []),
   ];
+  // The last hint leaves one guess, whatever is left of the three.
+  const guessesLeft = canReveal ? view.maxAttempts - view.guesses.length : Math.min(1, view.maxAttempts - view.guesses.length);
   const guessed = view.guesses.map((g) => g.complexId);
 
   const worth = (n: number) => Math.round(DAILY.maxScore * hintMultiplier(n, view.totalSteps)).toLocaleString("en-US");
@@ -119,26 +130,26 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
         mapInFlow={!!done}
         onCloseMap={() => setMapOpen(false)}
         // The same map stays mounted through the result, so it flies to the answer.
-        map={<MapSlot><GuessMap region={region} complexes={complexes} center={center} pins={pins} onPick={setSelected} interactive={!done} fitPins={!!done} /></MapSlot>}
+        map={<MapSlot><GuessMap region={region} complexes={complexes} center={center} pins={pins} area={area} paused={panel.panel === "photos"} onPick={setSelected} interactive={!done} fitPins={!!done} /></MapSlot>}
         left={done ? <ResultPanel r={done} /> : (
           <>
             <HintCard key={showing} hint={view.hints[showing - 1]} step={showing} />
             <div className="flex flex-wrap items-center gap-3">
               {canReveal
                 ? <button onClick={() => call("reveal")} disabled={busy} className="btn">Next hint, for {worth(k + 1)}</button>
-                : <p className="panel px-3 py-1.5 font-bold">That&apos;s every hint. Take your best guess.</p>}
+                : <p className="panel px-3 py-1.5 font-bold">That&apos;s every hint. You have one guess.</p>}
               {reread && <button onClick={() => setReread(null)} className="btn btn-plain">Back to hint {k}</button>}
             </div>
           </>
         )}
         right={done ? view.guesses.length > 0 && <GuessLog guesses={view.guesses} /> : (
           <>
-            <GuessBox complexes={complexes} selected={selected} onPick={setSelected} onConfirm={submitGuess} confirmLabel="Guess" busy={busy} exclude={guessed}>
+            <GuessBox complexes={onMap} total={complexes.length} selected={selected} onPick={setSelected} onConfirm={submitGuess} confirmLabel="Guess" busy={busy} exclude={guessed}>
               {error && <p className="text-sm font-bold text-stop" role="alert">{error}</p>}
               <div className="flex items-center justify-between gap-3 text-sm font-bold">
                 <span className="flex items-center gap-1.5">
-                  {Array.from({ length: view.maxAttempts }, (_, i) => <Token key={i} spent={i >= view.maxAttempts - view.guesses.length} className="h-8 w-8" />)}
-                  <span className="ml-1 max-sm:sr-only">{view.maxAttempts - view.guesses.length} {view.maxAttempts - view.guesses.length === 1 ? "guess" : "guesses"} left</span>
+                  {Array.from({ length: view.maxAttempts }, (_, i) => <Token key={i} spent={i >= guessesLeft} className="h-8 w-8" />)}
+                  <span className="ml-1 max-sm:sr-only">{guessesLeft} {guessesLeft === 1 ? "guess" : "guesses"} left</span>
                 </span>
                 {!mapOpen && <button className="btn btn-plain whitespace-nowrap !text-base lg:hidden" onClick={() => setMapOpen(true)}>Pick on the map</button>}
               </div>
@@ -155,6 +166,8 @@ export function DailyGame({ region, gameName, center }: { region: string; gameNa
 function ResultPanel({ r }: { r: DailyResult }) {
   const [shown, setShown] = useState(0);
   const [copied, setCopied] = useState(false);
+  /** The result as text to copy by hand, when the browser won't let us copy it. */
+  const [refused, setRefused] = useState<string | null>(null);
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const t0 = performance.now();
@@ -171,10 +184,9 @@ function ResultPanel({ r }: { r: DailyResult }) {
   const share = async () => {
     const text = `${r.shareText}\n${location.origin}`;
     if (navigator.share) {
-      try { await navigator.share({ text }); return; } catch { /* fall back to copy */ }
+      try { await navigator.share({ text }); return; } catch (e) { if ((e as Error).name === "AbortError") return; /* otherwise copy */ }
     }
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
+    try { await navigator.clipboard.writeText(text); setCopied(true); } catch { setRefused(text); }
   };
 
   return (
@@ -196,6 +208,7 @@ function ResultPanel({ r }: { r: DailyResult }) {
             </div>
             <button onClick={share} className="btn">{copied ? "Copied!" : "Share"}</button>
           </div>
+          {refused && <textarea readOnly rows={3} value={refused} aria-label="Your result, to copy" onFocus={(e) => e.target.select()} className="field mt-3 text-sm" />}
         </div>
       </div>
       <h2 className="panel inline-block px-3 pb-0.5 pt-1.5 text-xl">All the hints</h2>

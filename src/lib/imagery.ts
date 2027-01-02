@@ -11,7 +11,7 @@ import { gameSecret } from "./secret";
  * sees /api/v1/imagery/<token>, and the server fetches the image. The image is passed straight through:
  * Google's terms don't allow storing, altering or cropping it (the logo and copyright are part of the picture).
  */
-export type ImageryKind = "satellite" | "street";
+export type ImageryKind = "satellite" | "street" | "street_side";
 export type ImageryRef = { region: string; complexId: string; kind: ImageryKind };
 
 const BASE = "https://maps.googleapis.com/maps/api";
@@ -100,7 +100,8 @@ export async function fetchImagery(ref: ImageryRef): Promise<Response | null> {
     const pano = await findPano(c.lat, c.lon);
     if (!pano) return null;
     // Look away from the station: entrance signs have its name on them, and Google's images can't be blurred.
-    const heading = Math.round(bearingDeg(c.lat, c.lon, pano.lat, pano.lon));
+    const away = Math.round(bearingDeg(c.lat, c.lon, pano.lat, pano.lon));
+    const heading = ref.kind === "street_side" ? (away + 90) % 360 : away;
     res = await get(url("streetview", { pano: pano.id, size, heading, fov: 90, pitch: 5, return_error_code: "true" }));
     if (res.status === 404) return null;
   }

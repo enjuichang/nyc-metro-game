@@ -322,63 +322,6 @@ sheet([pigeon(0), pigeon(1)], "pigeon"); sheet([pigeon(0, True), pigeon(1, True)
 
 
 # ---------------------------------------------------------------- New Yorkers
-def portrait(name, bg, skin, hair, shirt, style, extra):
-    """A 40 x 40 bust for the dialogue box."""
-    c, cd = canvas(40, 40); sk, hd, sd = dark(skin, .22), dark(hair, .35), dark(shirt, .3)
-    box(cd, 0, 0, 40, 40, bg)
-    for y in range(40):
-        for x in range(40):
-            if (x + y) % 2 == 0 and y > 24 + (x % 4 == 0): cd.point((x, y), fill=dark(bg, .14))
-    p, pd = canvas(40, 40)
-    if style == "long": pd.ellipse([8, 5, 31, 33], fill=hair); box(pd, 8, 18, 24, 15, hair); box(pd, 27, 18, 5, 15, hd)
-    if style == "curly":
-        for bx, by in ((11, 12), (15, 7), (21, 6), (27, 9), (29, 15), (30, 21), (9, 18), (9, 23)): pd.ellipse([bx - 5, by - 5, bx + 5, by + 5], fill=hair); pd.point((bx - 2, by - 3), fill=light(hair, .4)); pd.point((bx - 1, by - 3), fill=light(hair, .4))
-    pd.ellipse([5, 31, 34, 55], fill=shirt); pd.ellipse([22, 33, 34, 55], fill=sd); pd.line([10, 33, 14, 32], fill=light(shirt, .5))
-    box(pd, 16, 26, 8, 8, sk); pd.ellipse([10, 8, 29, 30], fill=skin); pd.chord([10, 8, 29, 30], -60, 75, fill=sk); pd.ellipse([10, 8, 26, 29], fill=skin)
-    box(pd, 8, 18, 3, 5, skin); box(pd, 28, 18, 3, 5, sk)
-    for ex in (14, 22): box(pd, ex, 17, 4, 4, WHITE); box(pd, ex + 1, 17, 2, 4, INK); pd.point((ex + 1, 17), fill=WHITE); box(pd, ex, 14, 4, 1, hd)
-    box(pd, 19, 21, 2, 2, sk); box(pd, 17, 25, 6, 1, "#8a2f3f"); box(pd, 18, 26, 4, 1, WHITE); pd.point((16, 24), fill="#8a2f3f"); pd.point((23, 24), fill="#8a2f3f"); px(pd, mix(skin, "#ff5d6c", .45), (12, 23), (13, 23), (26, 23), (27, 23))
-    if style == "short": pd.chord([9, 5, 30, 25], 180, 360, fill=hair); box(pd, 9, 14, 2, 5, hair); box(pd, 28, 14, 2, 5, hd); pd.line([14, 8, 20, 7], fill=light(hair, .4)); 
-    if style == "long": pd.chord([9, 5, 30, 24], 175, 340, fill=hair); pd.line([14, 9, 20, 7], fill=light(hair, .45))
-    if style == "curly": pd.chord([10, 4, 29, 20], 180, 360, fill=hair)
-    extra(pd, sk, hair, shirt)
-    o = outline(p).crop((1, 1, 41, 41)); c.paste(o, (0, 0), o); c.save(OUT / f"npc-{name}.png", optimize=True)
-
-
-def glasses(pd, *_):
-    for ex in (12, 21): pd.rectangle([ex, 15, ex + 7, 22], outline=INK)
-    pd.line([19, 18, 21, 18], fill=INK); 
-def badge(pd, *_): box(pd, 21, 34, 9, 6, WHITE); box(pd, 21, 34, 9, 2, BLUE); box(pd, 23, 37, 5, 1, INK); pd.line([15, 32, 20, 38], fill=RED); pd.line([24, 32, 22, 34], fill=RED)
-def vendor(pd, *_): pd.polygon([(8, 11), (11, 4), (29, 4), (32, 11)], fill=WHITE); box(pd, 8, 9, 25, 3, RED); pd.line([12, 5, 18, 5], fill=CREAM); box(pd, 14, 34, 13, 6, WHITE); box(pd, 15, 22, 10, 2, "#6b3a2c")
-def conductor(pd, *_): pd.polygon([(7, 10), (10, 3), (30, 3), (33, 10)], fill="#2b3f86"); box(pd, 8, 9, 24, 3, "#1f2a5c"); box(pd, 7, 12, 26, 2, INK); box(pd, 18, 5, 4, 4, TAXI); px(pd, WHITE, (18, 5)); box(pd, 19, 33, 2, 7, TAXI)
-def hardhat(pd, *_): pd.chord([8, 0, 31, 23], 180, 360, fill=TAXI); box(pd, 6, 11, 28, 3, TAXI_D); box(pd, 18, 0, 4, 11, "#ffe98a"); box(pd, 11, 33, 4, 7, TAXI); box(pd, 26, 33, 4, 7, TAXI)
-def tourist(pd, *_): pd.chord([11, 3, 28, 20], 180, 360, fill="#5fd0c0"); box(pd, 6, 11, 28, 3, "#35a596"); box(pd, 13, 32, 14, 8, "#3a3f6e"); pd.ellipse([17, 33, 23, 39], fill="#9bdcff", outline=WHITE)
-def cabbie(pd, *_): pd.chord([9, 3, 30, 19], 180, 360, fill="#6b7196"); box(pd, 8, 10, 24, 2, "#4a4f78"); box(pd, 8, 12, 15, 2, INK); box(pd, 14, 23, 12, 2, "#8c8796"); pd.line([14, 6, 20, 5], fill="#a5aac8")
-
-
-portrait("neighbor", "#ffb3cf", "#b9754f", "#3a2438", "#e0559a", "curly", glasses)
-portrait("pollworker", "#a9cdf9", "#f0b98e", "#d8dbe8", "#2f6fdc", "short", badge)
-portrait("vendor", "#a6e3b5", "#d8935f", "#2e2036", "#1f9d57", "short", vendor)
-portrait("conductor", "#cdb9f5", "#8a5238", "#2a1c30", "#2b3f86", "long", conductor)
-portrait("builder", "#ffd59a", "#f2bf96", "#a14a2c", "#ff8a3c", "long", hardhat)
-portrait("tourist", "#a5e6ee", "#f4caa0", "#2c2540", "#ff6b5c", "short", tourist)
-portrait("cabbie", "#ffe48a", "#c58255", "#6e6a80", "#7a4b3a", "short", cabbie)
-
-c, cd = canvas(40, 40); box(cd, 0, 0, 40, 40, "#ffb9a6")
-for y in range(25, 40):
-    for x in range(40):
-        if (x + y) % 2 == 0: cd.point((x, y), fill="#f09a90")
-p, pd = canvas(40, 40); O, OD = "#f58f35", "#c9602a"  # the bodega cat
-pd.ellipse([8, 26, 32, 50], fill=O); pd.ellipse([14, 30, 26, 50], fill=CREAM)
-for s in (1, -1): X = lambda v: 20 + s * v; pd.polygon([(X(5), 11), (X(13), 2), (X(14), 16)], fill=O); pd.polygon([(X(9), 10), (X(12), 5), (X(12), 13)], fill="#ffb3b3")
-pd.ellipse([6, 8, 34, 31], fill=O); pd.ellipse([13, 20, 27, 31], fill=CREAM)
-for x in (17, 20, 23): box(pd, x, 8, 1, 5, OD)
-for y in (17, 20): box(pd, 7, y, 4, 1, OD); box(pd, 30, y, 4, 1, OD)
-for ex in (12, 23): pd.ellipse([ex, 15, ex + 5, 21], fill="#a8f06b"); box(pd, ex + 2, 16, 2, 5, INK); px(pd, WHITE, (ex + 2, 16))
-box(pd, 19, 22, 3, 2, "#ff6b7d"); px(pd, INK, (20, 24), (20, 25), (19, 26), (18, 26), (17, 25), (21, 26), (22, 26), (23, 25)); box(pd, 13, 31, 15, 2, RED); box(pd, 19, 32, 3, 3, TAXI)
-o = outline(p).crop((1, 1, 41, 41)); c.paste(o, (0, 0), o); c.save(OUT / "npc-cat.png", optimize=True)
-
-
 def walker(skin, hair, shirt, pants, hat=None):
     """A 16 x 24 street sprite, two idle frames."""
     out = []
