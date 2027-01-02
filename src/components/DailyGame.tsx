@@ -1,16 +1,18 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readJson } from "@/lib/http";
 import { inArea } from "@/lib/cut";
 import { getComplexes } from "@/lib/region";
-import type { ComplexSummary, DailyResult, DailyView } from "@/lib/types";
+import { after, BEAT, reducedMotion, showTop } from "@/lib/motion";
+import type { ComplexSummary, DailyResult, DailyView, GuessFeedback } from "@/lib/types";
 import { DAILY, hintMultiplier } from "@/lib/scoring";
 import { Meter, TickerTape, Token } from "./art";
 import { GameShell, GameStage, GuessLog, GuessMap, LineStrip } from "./GameStage";
 import { GuessBox } from "./GuessBox";
 import { HintCard } from "./HintCard";
 import { LineMarkers } from "./LineMarker";
+import { Verdict } from "./Verdict";
 import type { MapPin } from "./GuessMap";
 
 const ERRORS: Record<string, string> = {
@@ -28,6 +30,18 @@ export function DailyGame({ region, gameName, center, date, past }: { region: st
   const [error, setError] = useState<string | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
   const [reread, setReread] = useState<number | null>(null);
+  /** The guess whose verdict is on screen. `view` stays on the old hint until it's gone. */
+  const [verdict, setVerdict] = useState<(GuessFeedback & { last: boolean }) | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  /** True once a move has just played out, so what's new waits for the map. */
+  const [moved, setMoved] = useState(false);
+  const current = useRef<DailyView | null>(null);
+  const skip = useRef<(() => void) | null>(null);
+  const hold = useCallback((ms: number) => new Promise<void>((resolve) => {
+    const end = () => { clearTimeout(timer); skip.current = null; resolve(); };
+    const timer = setTimeout(end, ms);
+    skip.current = end;
+  }), []);
 
   const call = useCallback(
     async (action: string, body?: object) => {
@@ -37,9 +51,29 @@ export function DailyGame({ region, gameName, center, date, past }: { region: st
         const res = await fetch(`/api/v1/daily/${region}/${action}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, date }) });
         const json = await readJson(res);
         if (!res.ok) throw new Error(ERRORS[json.error] ?? "The game couldn't load or save your progress. Try again in a moment.");
-        setView(json);
+        const next = json as DailyView;
+        const before = current.current;
+        if (before) {
+          if (next.guesses.length > before.guesses.length) {
+            const guess = next.guesses[next.guesses.length - 1];
+            setSelected(null);
+            setVerdict({ ...guess, last: next.finished });
+            await hold(guess.correct ? BEAT.hit : BEAT.miss);
+          }
+          showTop();
+          if (!reducedMotion()) {
+            setLeaving(true);
+            await new Promise((r) => setTimeout(r, BEAT.leave));
+          }
+        }
+        current.current = next;
+        setView(next);
+        setVerdict(null);
+        setLeaving(false);
+        setMoved(!!before);
         setReread(null);
-        return json as DailyView;
+        setMapOpen(false);
+        return next;
       } catch (e) {
         // fetch itself throws a TypeError when there's no connection.
         setError(e instanceof TypeError ? "No connection. Check your internet and try again." : (e as Error).message);
@@ -47,7 +81,7 @@ export function DailyGame({ region, gameName, center, date, past }: { region: st
         setBusy(false);
       }
     },
-    [region, date],
+    [region, date, hold],
   );
 
   useEffect(() => {
@@ -61,11 +95,8 @@ export function DailyGame({ region, gameName, center, date, past }: { region: st
   const selected = picked && inArea(area, picked) ? picked : null;
 
   const submitGuess = useCallback(async () => {
-    if (!selected) return;
-    // Keep the pick when the guess didn't go through, so it can be sent again.
-    if (!(await call("guess", { complexId: selected.id }))) return;
-    setSelected(null);
-    setMapOpen(false);
+    // The pick stays when the guess didn't go through, so it can be sent again.
+    if (selected) await call("guess", { complexId: selected.id });
   }, [call, selected]);
 
   const k = view?.hints.length ?? 0;
@@ -76,6 +107,7 @@ export function DailyGame({ region, gameName, center, date, past }: { region: st
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const on = document.activeElement?.tagName;
+      if (e.key === "Enter" && skip.current && on !== "BUTTON" && on !== "A" && !e.repeat) return skip.current();
       if (on === "INPUT" || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
       if ((e.key === "h" || e.key === "H") && canReveal && !busy) call("reveal");
       if (e.key === "Enter" && on !== "BUTTON" && on !== "A" && on !== "SUMMARY" && selected && !busy) submitGuess();
@@ -95,6 +127,7 @@ export function DailyGame({ region, gameName, center, date, past }: { region: st
 
   const pins: MapPin[] = [
     ...view.guesses.map((g) => ({ id: g.complexId, kind: g.correct ? ("right" as const) : ("wrong" as const) })),
+    ...(verdict ? [{ id: verdict.complexId, kind: verdict.correct ? ("right" as const) : ("wrong" as const) }] : []),
     ...(selected ? [{ id: selected.id, kind: "selected" as const }] : []),
     ...(view.result ? [{ id: view.result.answer.id, kind: "answer" as const }] : []),
   ];
@@ -115,7 +148,7 @@ export function DailyGame({ region, gameName, center, date, past }: { region: st
             <div className="text-sm text-muted">{dateText}</div>
           </div>
           <div className="order-last flex w-full lg:order-none lg:w-auto lg:max-w-3xl lg:flex-1">
-            <LineStrip total={view.totalSteps} reached={k} viewing={showing} onView={(n) => setReread(n === k ? null : n)} />
+            <LineStrip total={view.totalSteps} reached={k} viewing={showing} onView={(n) => { setMoved(false); setReread(n === k ? null : n); }} />
           </div>
           <div className="ml-auto"><Meter value={worth(k)} label="Points if you get it now" /></div>
         </div>
@@ -126,31 +159,47 @@ export function DailyGame({ region, gameName, center, date, past }: { region: st
         mapInFlow={!!done}
         onCloseMap={() => setMapOpen(false)}
         // The same map stays mounted through the result, so it flies to the answer.
-        map={<GuessMap region={region} complexes={complexes} center={center} pins={pins} area={area} onPick={setSelected} interactive={!done} fitPins={!!done} />}
-        left={done ? <ResultPanel r={done} region={region} /> : (
-          <>
+        map={<GuessMap region={region} complexes={complexes} center={center} pins={pins} area={area} onPick={setSelected} interactive={!done} landed={leaving || !verdict ? null : { id: verdict.complexId, correct: verdict.correct }} fitPins={!!done} />}
+        left={done ? <ResultPanel r={done} region={region} wait={moved ? BEAT.result : 0} /> : (
+          <div className={`space-y-4 ${leaving ? "leave" : ""}`} style={after(moved ? BEAT.hint : 0)}>
             <HintCard key={showing} hint={view.hints[showing - 1]} step={showing} />
-            <div className="flex flex-wrap items-center gap-3">
+            <div key={`next-${k}`} className="drop-in flex flex-wrap items-center gap-3">
               {canReveal
                 ? <button onClick={() => call("reveal")} disabled={busy} className="btn">Next hint, for {worth(k + 1)}</button>
                 : <p className="panel px-3 py-1.5 font-bold">That&apos;s every hint. You have one guess.</p>}
-              {reread && <button onClick={() => setReread(null)} className="btn btn-plain">Back to hint {k}</button>}
+              {reread && <button onClick={() => { setMoved(false); setReread(null); }} className="btn btn-plain">Back to hint {k}</button>}
             </div>
-          </>
+          </div>
         )}
-        right={done ? view.guesses.length > 0 && <GuessLog guesses={view.guesses} /> : (
+        right={(!done || view.guesses.length > 0) && (
           <>
-            <GuessBox complexes={onMap} total={complexes.length} selected={selected} onPick={setSelected} onConfirm={submitGuess} confirmLabel="Guess" busy={busy} exclude={guessed}>
-              {error && <p className="text-sm font-bold text-stop" role="alert">{error}</p>}
-              <div className="flex items-center justify-between gap-3 text-sm font-bold">
-                <span className="flex items-center gap-1.5">
-                  {Array.from({ length: view.maxAttempts }, (_, i) => <Token key={i} spent={i >= guessesLeft} className="h-8 w-8" />)}
-                  <span className="ml-1 max-sm:sr-only">{guessesLeft} {guessesLeft === 1 ? "guess" : "guesses"} left</span>
-                </span>
-                {!mapOpen && <button className="btn btn-plain whitespace-nowrap !text-base lg:hidden" onClick={() => setMapOpen(true)}>Bigger map</button>}
-              </div>
-            </GuessBox>
-            {view.guesses.length > 0 && !mapOpen && <GuessLog guesses={view.guesses} />}
+            {verdict && (
+              <Verdict
+                name={verdict.name}
+                correct={verdict.correct}
+                title={verdict.correct ? "That's the one!" : verdict.last ? "Not this time" : "Not quite"}
+                detail={verdict.correct ? undefined : `${verdict.stopsAway ?? "?"} ${verdict.stopsAway === 1 ? "stop" : "stops"} away`}
+                match={verdict.match}
+                bearing={verdict.bearingDeg}
+                compass={verdict.compass}
+                tokens={verdict.correct ? undefined : { total: view.maxAttempts, left: guessesLeft - 1 }}
+                onSkip={() => skip.current?.()}
+              />
+            )}
+            {/* Phones keep the box in place under the verdict, so the page doesn't jump. */}
+            {!done && <div className={verdict ? (mapOpen ? "hidden" : "max-lg:invisible lg:hidden") : ""}>
+              <GuessBox complexes={onMap} total={complexes.length} selected={selected} onPick={setSelected} onConfirm={submitGuess} confirmLabel="Guess" busy={busy} exclude={guessed}>
+                {error && <p className="text-sm font-bold text-stop" role="alert">{error}</p>}
+                <div className="flex items-center justify-between gap-3 text-sm font-bold">
+                  <span className="flex items-center gap-1.5">
+                    {Array.from({ length: view.maxAttempts }, (_, i) => <Token key={i} spent={i >= guessesLeft} className="h-8 w-8" />)}
+                    <span className="ml-1 max-sm:sr-only">{guessesLeft} {guessesLeft === 1 ? "guess" : "guesses"} left</span>
+                  </span>
+                  {!mapOpen && <button className="btn btn-plain whitespace-nowrap !text-base lg:hidden" onClick={() => setMapOpen(true)}>Bigger map</button>}
+                </div>
+              </GuessBox>
+            </div>}
+            {view.guesses.length > 0 && (done || !mapOpen) && <GuessLog guesses={view.guesses} />}
           </>
         )}
       />
@@ -158,23 +207,23 @@ export function DailyGame({ region, gameName, center, date, past }: { region: st
   );
 }
 
-function ResultPanel({ r, region }: { r: DailyResult; region: string }) {
+function ResultPanel({ r, region, wait }: { r: DailyResult; region: string; /** Lets the map get to the answer first. */ wait: number }) {
   const [shown, setShown] = useState(0);
   const [copied, setCopied] = useState(false);
   /** The result as text to copy by hand, when the browser won't let us copy it. */
   const [refused, setRefused] = useState<string | null>(null);
   useEffect(() => {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const t0 = performance.now();
+    const reduce = reducedMotion();
+    const t0 = performance.now() + wait;
     let raf = 0;
     const tick = (t: number) => {
-      const p = reduce ? 1 : Math.min((t - t0) / 900, 1);
+      const p = reduce ? 1 : Math.min(Math.max((t - t0) / 900, 0), 1);
       setShown(Math.round(r.score * (1 - (1 - p) ** 3)));
       if (p < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [r.score]);
+  }, [r.score, wait]);
 
   const share = async () => {
     const text = `${r.shareText}\n${location.origin}`;
@@ -185,7 +234,7 @@ function ResultPanel({ r, region }: { r: DailyResult; region: string }) {
   };
 
   return (
-    <>
+    <div className="space-y-4" style={after(wait)}>
       <div className="panel drop-in overflow-hidden" style={{ "--a": r.solved ? "var(--go)" : "var(--stop)" } as React.CSSProperties}>
         <div aria-hidden className="awning" />
         <div className="px-5 pb-5 pt-3">
@@ -206,11 +255,11 @@ function ResultPanel({ r, region }: { r: DailyResult; region: string }) {
           {refused && <textarea readOnly rows={3} value={refused} aria-label="Your result, to copy" onFocus={(e) => e.target.select()} className="field mt-3 text-sm" />}
         </div>
       </div>
-      <div><Link href={`/archive/${region}`} className="btn btn-plain">Play a past day</Link></div>
-      <h2 className="panel inline-block px-3 pb-0.5 pt-1.5 text-xl">All the hints</h2>
+      <div className="drop-in"><Link href={`/archive/${region}`} className="btn btn-plain">Play a past day</Link></div>
+      <h2 className="panel drop-in inline-block px-3 pb-0.5 pt-1.5 text-xl">All the hints</h2>
       {r.ladder.map((h, i) => (
         <HintCard key={h.typeId} hint={h} step={i + 1} showExplain compact />
       ))}
-    </>
+    </div>
   );
 }
