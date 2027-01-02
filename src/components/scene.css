@@ -1,0 +1,52 @@
+/* The home page's weather. Flat colors and whole-pixel art only, and bright even at night (doc 13 §11). */
+.scene { background: var(--sky); }
+.scene[data-sky="gray"] { background: #8dbbe0; }
+.scene[data-sky="wet"] { background: #7fabd8; }
+.scene[data-sky="storm"] { background: #7697d3; }
+.scene[data-phase="golden"] { background: linear-gradient(#93b8f2 9%, #b9b4f0 9% 17%, #f3b6d2 17% 26%, #ffc2a0 26% 34%, #ffd98f 34%); }
+.scene[data-phase="golden"]:not([data-sky="fair"]) { background: linear-gradient(#8fabe2 12%, #aba8e0 12% 24%, #dcb0cf 24%); }
+.scene[data-phase="night"] { background: #26357d; }
+.scene[data-phase="night"]:not([data-sky="fair"]) { background: #2c3a80; }
+/* Words that sit right on the sky turn light at night. */
+.street-page:has(> .scene[data-phase="night"]) > p:not(.sky-sign) { color: #fff6df; }
+
+.scene i { display: block; image-rendering: pixelated; }
+.stars { position: absolute; inset: 0; background: url("/art/stars.png") 0 0 / calc(160 * var(--s)) calc(110 * var(--s)); image-rendering: pixelated; }
+.orb { position: absolute; top: calc(6 * var(--s)); right: 7%; width: calc(26 * var(--s)); aspect-ratio: 1; background: url("/art/sun.png") 0 0 / 100% 100%; image-rendering: pixelated; }
+.orb.moon { width: calc(22 * var(--s)); background-image: url("/art/moon.png"); }
+.scene[data-phase="golden"] .orb { top: 20%; right: 16%; }
+.scene[data-phase="night"] .street > span:not(.street-art, .cloud, .cab, .gust, .bolt) { filter: brightness(0.82); }
+
+.umbrella { position: absolute; left: calc(-4 * var(--s)); bottom: calc(12 * var(--s)); width: calc(26 * var(--s)); height: calc(24 * var(--s)); background-size: 100% 100%; z-index: -1; }
+.beam { position: absolute; left: calc(53 * var(--s)); bottom: calc(6 * var(--s)); width: calc(34 * var(--s)); height: calc(12 * var(--s)); background: url("/art/beam.png") 0 0 / 100% 100%; }
+
+/* What falls is one tile bigger than the page and moves by exactly one tile, so it never jumps. */
+.falling { --t: calc(96 * var(--s)); position: absolute; inset: calc(-1 * var(--t)); background-size: var(--t) var(--t); animation: fall 0.75s steps(16) infinite; }
+.rain-2 { animation-duration: 0.55s; }
+.snow-far { background-image: url("/art/flakes-far.png"); animation: fall 11s steps(96) infinite; }
+.snow-near { background-image: url("/art/flakes-near.png"); animation: fall 7s steps(96) infinite; }
+.snow-2 { animation-duration: 4.6s; }
+[data-windy] .falling { animation-name: fall-aslant; }
+@keyframes fall { from { transform: translate(0, 0); } to { transform: translate(0, var(--t)); } }
+@keyframes fall-aslant { from { transform: translate(calc(-1 * var(--t)), 0); } to { transform: translate(0, var(--t)); } }
+
+[data-windy] .cloud { animation-duration: 14s; }
+.leaf { animation: blow 8s linear infinite; }
+.gust { animation: blow 5s linear infinite; }
+@keyframes blow { from { transform: translate(calc(-60 * var(--s)), 0); } 50% { transform: translate(calc(300 * var(--s)), calc(-14 * var(--s))); } to { transform: translate(calc(660 * var(--s)), calc(6 * var(--s))); } }
+.fog { background: url("/art/fog.png") 0 0 / calc(128 * var(--s)) 100% repeat-x; image-rendering: pixelated; animation: roll 26s steps(128) infinite; }
+.fog-2 { animation-duration: 17s; animation-direction: reverse; }
+@keyframes roll { to { transform: translateX(calc(128 * var(--s))); } }
+/* Lightning is a small bolt in the distance. The screen itself never flashes. */
+.bolt { opacity: 0; animation: strike 9s steps(1) infinite; }
+.bolt-2 { animation-delay: -4s; animation-duration: 13s; }
+@keyframes strike { 0%, 5%, 100% { opacity: 0; } 1% { opacity: 1; } }
+
+/* The time-and-temperature sign every bank used to have. */
+.sky-sign { order: -1; margin-bottom: 1rem; border: 3px solid var(--ink); background: #14182f; color: #ffb52e; padding: 0.3rem 0.8rem 0.4rem; text-align: center; line-height: 1.1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .falling, .leaf, .gust, .fog, .bolt { animation: none !important; }
+  .leaf { left: calc(var(--y) * 3.4 * var(--s)) !important; }
+  .gust { left: calc(var(--y) * 2 * var(--s)) !important; }
+}

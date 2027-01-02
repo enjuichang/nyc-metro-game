@@ -115,13 +115,14 @@ body {
   .sprite-idle { animation: two-frames 0.9s steps(2, jump-none) infinite; }
 
   /* The street, in scene pixels times a whole-number scale. */
-  .street { --s: 2px; position: absolute; z-index: -1; bottom: 0; left: 50%; width: calc(640 * var(--s)); height: calc(250 * var(--s)); margin-left: calc(-320 * var(--s)); }
+  .street { position: absolute; bottom: 0; left: 50%; width: calc(640 * var(--s)); height: calc(250 * var(--s)); margin-left: calc(-320 * var(--s)); }
+  .scene { --s: 2px; position: absolute; inset: 0; z-index: -1; overflow: hidden; }
   .street > span { position: absolute; left: calc(var(--x) * var(--s)); bottom: calc(var(--y) * var(--s)); width: calc(var(--w) * var(--s)); height: calc(var(--h) * var(--s)); }
   .street > .street-art { inset: 0; width: auto; height: auto; background: url("/art/street.png") 0 0 / 100% 100%; image-rendering: pixelated; }
   .cloud { animation: drift 40s steps(60) infinite alternate; }
   .cab { animation: drive 11s linear infinite; }
-  @media (min-width: 768px) { .street { --s: 3px; } }
-  @media (min-width: 1921px) { .street { --s: 4px; } }
+  @media (min-width: 768px) { .scene { --s: 3px; } }
+  @media (min-width: 1921px) { .scene { --s: 4px; } }
 }
 
 @keyframes two-frames { from { background-position-x: 0; } to { background-position-x: 100%; } }
