@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { DailyGame } from "@/components/DailyGame";
 import { REGIONS, getRegion } from "@/lib/region";
+
+export const metadata: Metadata = { title: "Daily station · Next Stop" };
 
 export function generateStaticParams() {
   return Object.keys(REGIONS).map((region) => ({ region }));

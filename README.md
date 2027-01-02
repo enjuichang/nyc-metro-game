@@ -113,6 +113,6 @@ doc 13 (visual redesign); the tokens live in `src/app/globals.css`.
 
 ## Tests
 
-`npm test`
+`npm run check` runs everything: lint, type check and tests. Each also runs alone as `npm run lint`, `npm run typecheck` and `npm test`.
 
 Not affiliated with or endorsed by the MTA.

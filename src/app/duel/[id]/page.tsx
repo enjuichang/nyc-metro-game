@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { DuelMatch } from "@/components/DuelMatch";
+
+export const metadata: Metadata = { title: "Duel · Next Stop" };
 
 export default function DuelMatchPage({ params }: PageProps<"/duel/[id]">) {
   return (
