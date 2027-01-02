@@ -38,6 +38,14 @@ about the answer. `src/lib/ladderPick.ts` lists what each step can show:
 
 If a photo can't be loaded, for example because the day's Google limit is used up, the step shows a fact instead.
 
+## Explore map
+
+`/explore/nyc` colors every station by one statistic (income, race and ethnicity, people born outside the U.S., commuting, riders, the 2024 vote)
+and filters stations by any of them. The statistics are listed in `METRICS` in `src/lib/explore.ts`, and their values come from
+`features.json` through `src/lib/explore.server.ts`. To add one, add an entry to each. Color breaks are fixed, and all race
+and ethnicity groups share the same ones, so a shade always means the same share. These are the figures the hints use, so the page can
+also be used to look up a round's answer.
+
 ## Archive
 
 `/archive/nyc` lists today's puzzle and the past 7 days (`ARCHIVE_DAYS` in `src/lib/archive.ts`), all playable. The oldest

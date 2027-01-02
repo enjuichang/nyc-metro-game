@@ -9,7 +9,7 @@ const labelOf = new Map(routes.map((r) => [r.id, r.label]));
 const plain = (s: string) => s.toLowerCase().replace(/[-/]/g, " ").replace(/\s+/g, " ").trim();
 
 /** Autocomplete over station names, aliases and lines ("A C E 14"). Press "/" to focus. */
-export function StationSearch({ complexes, onPick, disabled, exclude = [] }: { complexes: ComplexSummary[]; onPick: (c: ComplexSummary) => void; disabled?: boolean; exclude?: string[] }) {
+export function StationSearch({ complexes, onPick, disabled, exclude = [], label }: { complexes: ComplexSummary[]; onPick: (c: ComplexSummary) => void; disabled?: boolean; exclude?: string[]; /** For searching outside a round, where nothing is guessed */ label?: string }) {
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
   const [open, setOpen] = useState(false);
@@ -67,15 +67,15 @@ export function StationSearch({ complexes, onPick, disabled, exclude = [] }: { c
           if (e.key === "Enter" && results[active]) { e.preventDefault(); pick(results[active]); }
           if (e.key === "Escape") setOpen(false);
         }}
-        placeholder="Guess a station (name or lines)"
-        aria-label="Guess a station"
+        placeholder={`${label ?? "Guess a station"} (name or lines)`}
+        aria-label={label ?? "Guess a station"}
         role="combobox"
         aria-expanded={open && results.length > 0}
         aria-controls="station-results"
         className="field text-lg disabled:opacity-60"
       />
       {open && q.trim() !== "" && results.length === 0 && (
-        <p className="absolute z-20 mt-1 w-full border-[3px] border-ink bg-card px-4 py-2 text-muted" role="status">No station like that on this piece of the map.</p>
+        <p className="absolute z-20 mt-1 w-full border-[3px] border-ink bg-card px-4 py-2 text-muted" role="status">{label ? "No station like that." : "No station like that on this piece of the map."}</p>
       )}
       {open && results.length > 0 && (
         <ul id="station-results" role="listbox" className="absolute z-20 mt-1 max-h-72 w-full overflow-auto border-[3px] border-ink bg-card shadow-[0_6px_rgb(27_33_71/0.35)]">

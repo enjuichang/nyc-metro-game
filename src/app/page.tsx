@@ -20,7 +20,10 @@ export default function Home({ searchParams }: PageProps<"/">) {
         <Entrance href="/daily/nyc" globe="green" awning="#0b7a4b" title="Daily station" body="8 hints, 3 guesses, up to 5,000 points" cta="Play today" />
         <Entrance href="/duel" globe="red" awning="#d93a22" title="Duel" body="Pigeon vs. rat. 5 stations, same clock" cta="Find a match" stop />
       </div>
-      <Link href="/archive/nyc" className="btn btn-plain mt-6">Archive: play a past day</Link>
+      <div className="mt-6 flex flex-wrap justify-center gap-4">
+        <Link href="/archive/nyc" className="btn btn-plain">Archive: play a past day</Link>
+        <Link href="/explore/nyc" className="btn btn-plain">Explore: study the city</Link>
+      </div>
     </Street>
   );
 }

@@ -14,11 +14,11 @@ const INK = "#1b2147";
  * Zoomed out, the map is drawn at half size and scaled up, so one map pixel matches one art pixel. Up close it
  * is drawn at the screen's full resolution, where streets and buildings need the detail.
  */
-const PIXELS = 0.5;
+export const PIXELS = 0.5;
 const CLOSE_UP = 11.7;
-const sharpness = (zoom: number) => (zoom < CLOSE_UP ? PIXELS : Math.min(Math.max(window.devicePixelRatio, 1), 2));
+export const sharpness = (zoom: number) => (zoom < CLOSE_UP ? PIXELS : Math.min(Math.max(window.devicePixelRatio, 1), 2));
 
-const NAMES: [string, "borough" | "water", number, number, number?][] = [
+export const NAMES: [string, "borough" | "water", number, number, number?][] = [
   ["MANHATTAN", "borough", -74.001, 40.7925, -60], ["BROOKLYN", "borough", -73.95, 40.6185], ["QUEENS", "borough", -73.772, 40.735], ["THE BRONX", "borough", -73.838, 40.838], ["STATEN ISLAND", "borough", -74.148, 40.585],
   ["Hudson River", "water", -73.95, 40.868, -62], ["Upper Bay", "water", -74.05, 40.668], ["Jamaica Bay", "water", -73.862, 40.606], ["Atlantic Ocean", "water", -73.9, 40.535],
 ];
@@ -74,7 +74,7 @@ function landmarkElement(l: Landmark, small: boolean, named: boolean) {
   return el;
 }
 
-function nameElement(text: string, kind: "borough" | "water" | "station", rotate = 0) {
+export function nameElement(text: string, kind: "borough" | "water" | "station", rotate = 0) {
   const el = document.createElement("div");
   const label = document.createElement("div");
   label.textContent = text;
