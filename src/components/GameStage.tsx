@@ -13,7 +13,7 @@ export const GuessMap = dynamic(() => import("./GuessMap").then((m) => m.GuessMa
  * The play area. On wide screens the map fills it and both columns float on top.
  * On phones the columns stack, and the map opens full screen with the guess box under it.
  */
-export function GameStage({ map, left, right, mapOpen = false, onCloseMap, mapInFlow = false }: {
+export function GameStage({ map, left, right, mapOpen = false, onCloseMap, mapInFlow = false, photoChrome }: {
   map: React.ReactNode;
   left: React.ReactNode;
   right?: React.ReactNode;
@@ -21,6 +21,8 @@ export function GameStage({ map, left, right, mapOpen = false, onCloseMap, mapIn
   onCloseMap?: () => void;
   /** Show the map inline on phones (results) instead of on demand. */
   mapInFlow?: boolean;
+  /** On wide screens, a photo hint grows until it meets the right column, or until the photo and this much around it fill the window's height. */
+  photoChrome?: string;
 }) {
   return (
     <div className="relative flex flex-1 flex-col gap-4 p-4 lg:block lg:min-h-0 lg:overflow-hidden lg:p-0">
@@ -28,7 +30,7 @@ export function GameStage({ map, left, right, mapOpen = false, onCloseMap, mapIn
         {map}
         {mapOpen && <button onClick={onCloseMap} className="btn btn-plain absolute left-3 top-3 lg:hidden">Back to hints</button>}
       </div>
-      <section aria-live="polite" className="space-y-4 lg:absolute lg:bottom-0 lg:left-0 lg:top-0 lg:w-[28.5rem] xl:has-[img]:w-[44rem] lg:overflow-y-auto lg:p-5 lg:[scrollbar-width:none] lg:pointer-events-none lg:*:pointer-events-auto">{left}</section>
+      <section aria-live="polite" style={{ "--chrome": photoChrome } as React.CSSProperties} className={`space-y-4 lg:absolute lg:bottom-0 lg:left-0 lg:top-0 lg:w-[28.5rem] ${photoChrome ? "lg:has-[img]:w-[max(28.5rem,min(100%-23.25rem,(100dvh-var(--chrome))*1.6+4.6rem))]" : "xl:has-[img]:w-[44rem]"} lg:overflow-y-auto lg:p-5 lg:[scrollbar-width:none] lg:pointer-events-none lg:*:pointer-events-auto`}>{left}</section>
       {right && <section className={`space-y-4 ${mapOpen ? "fixed inset-x-3 bottom-4 z-50 lg:inset-x-auto lg:bottom-auto" : ""} lg:absolute lg:right-5 lg:top-5 lg:z-10 lg:w-[22rem]`}>{right}</section>}
     </div>
   );

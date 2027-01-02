@@ -18,7 +18,7 @@ export function newAttempt(region: string, date: string): AttemptState {
   return { v: 1, r: region, d: date, k: 1, g: [], f: false, s: Date.now() };
 }
 
-export function feedback(region: string, answerId: string, guessId: string): GuessFeedback {
+export function feedback(region: string, answerId: string, guessId: string): GuessFeedback & { distanceKm: number } {
   const a = complexById(region, answerId)!;
   const g = complexById(region, guessId);
   if (!g) throw new GameError("unknown_station");
@@ -73,7 +73,7 @@ export function view(state: AttemptState): DailyView {
     totalSteps: p.ladder.length,
     maxAttempts: DAILY.maxAttempts,
     hints: p.ladder.slice(0, state.k),
-    guesses,
+    guesses: state.f ? guesses : guesses.map((g) => ({ ...g, distanceKm: undefined })),
     multiplier: hintMultiplier(state.k, p.ladder.length),
     finished: state.f,
   };

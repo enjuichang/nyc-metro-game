@@ -53,7 +53,8 @@ export type GuessFeedback = {
   complexId: string;
   name: string;
   correct: boolean;
-  distanceKm: number;
+  /** Gives too much away, so the browser only gets it once the round is over. */
+  distanceKm?: number;
   bearingDeg: number;
   compass: string;
   stopsAway: number | null;

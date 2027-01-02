@@ -162,6 +162,7 @@ export function DuelMatch({ id }: { id: string }) {
     <GameShell hud={hud}>
       <GameStage
         mapOpen={mapOpen && canGuess}
+        photoChrome="33rem"
         onCloseMap={() => setMapOpen(false)}
         map={<MapSlot><GuessMap complexes={complexes} center={center} area={area} paused={panel.panel === "photos"} interactive={canGuess} pins={[
           ...r.myGuesses.map((g) => ({ id: g.complexId, kind: g.correct ? ("right" as const) : ("wrong" as const) })),
@@ -193,7 +194,7 @@ export function DuelMatch({ id }: { id: string }) {
             {!mapOpen && (r.myGuesses.length > 0 || r.opponentWrong > 0 || r.opponentSolved) && (
               <div className="panel"><ol className="lg:max-h-[min(26rem,45vh)] lg:overflow-y-auto">
                 {r.myGuesses.map((g, i) => (
-                  <GuessRow key={i} correct={g.correct} name={g.name}>{g.correct ? "That's the one!" : <>{g.distanceKm.toFixed(1)} km away, −{g.penalty} points<GuessMatches match={g.match} /></>}</GuessRow>
+                  <GuessRow key={i} correct={g.correct} name={g.name}>{g.correct ? "That's the one!" : <>Costs you points when the round ends<GuessMatches match={g.match} /></>}</GuessRow>
                 ))}
                 {r.opponentWrong > 0 && <GuessRow correct={false} name="Opponent">{r.opponentWrong} wrong guess{r.opponentWrong > 1 ? "es" : ""}</GuessRow>}
                 {r.opponentSolved && <GuessRow correct name="Opponent">Solved it</GuessRow>}

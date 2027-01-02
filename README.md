@@ -52,7 +52,7 @@ Both are optional: without `GOOGLE_MAPS_API_KEY` the ladder uses the other hints
 1. In a Google Cloud project with billing on, enable **Street View Static API** and **Maps Static API**.
 2. Create an API key, restrict it to those two APIs, and put it in `GOOGLE_MAPS_API_KEY`. It stays on the server.
 3. Under APIs & Services → Quotas, set each API's daily request limit to 300, so a month stays under the 10,000 free images per API.
-   A full round uses 2 Street View images and 1 satellite image per player, so 300 a day covers about 150 full rounds.
+   A full round uses 2 Street View images and 1 satellite image per player, so 300 a day covers about 150 full rounds. Each step a player zooms in on a photo is one more image.
 
 Rules from Google's terms that the code follows (`src/lib/imagery.ts`, `src/components/GoogleImagery.tsx`):
 images are fetched when a hint opens and never stored, cropped or altered, and a photo is never on screen together
