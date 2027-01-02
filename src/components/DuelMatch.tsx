@@ -7,7 +7,7 @@ import { inArea } from "@/lib/cut";
 import { after, BEAT, showTop } from "@/lib/motion";
 import { getComplexes, getRegion } from "@/lib/region";
 import type { ComplexSummary, GuessMatch } from "@/lib/types";
-import { KnownFor, Pigeon, Rat, Signal, TickerTape } from "./art";
+import { Pigeon, Rat, Signal, TickerTape } from "./art";
 import { Street } from "./Street";
 import { GameShell, GameStage, GuessMap, GuessRow, LineStrip } from "./GameStage";
 import { GuessBox } from "./GuessBox";
@@ -180,7 +180,7 @@ export function DuelMatch({ id }: { id: string }) {
 
   // One map for the whole match, so it flies from the last hint to the answer, and out again for the next round.
   const board = (pins: MapPin[], result: boolean, interactive: boolean) => (
-    <GuessMap complexes={complexes} center={center} area={result ? null : area} interactive={interactive} pins={pins} onPick={setSelected} fitPins={result} />
+    <GuessMap complexes={complexes} center={center} area={result ? null : area} interactive={interactive} pins={pins} onPick={setSelected} fitPins={result} landed={held?.guess} />
   );
 
   if (!held && (v.status === "reveal" || v.status === "finished") && v.lastRound) {
@@ -233,7 +233,7 @@ export function DuelMatch({ id }: { id: string }) {
         }
         right={
           <>
-            {held ? <Verdict quick id={held.guess.id} name={held.guess.name} correct={held.guess.correct} title={held.guess.correct ? "That's the one!" : "Not quite"} match={held.guess.match} /> : status ? <p className={`panel drop-in p-4 text-lg font-bold ${r.iSolved ? "!bg-go text-white" : ""}`}>{status}</p> : (
+            {held ? <Verdict name={held.guess.name} correct={held.guess.correct} title={held.guess.correct ? "That's the one!" : "Not quite"} match={held.guess.match} /> : status ? <p className={`panel drop-in p-4 text-lg font-bold ${r.iSolved ? "!bg-go text-white" : ""}`}>{status}</p> : (
               <GuessBox complexes={onMap} total={complexes.length} selected={selected} onPick={setSelected} onConfirm={lockInGuess} confirmLabel="Lock in" exclude={r.myGuesses.map((g) => g.complexId)} stop>
                 {mapOpen && <div className="flex items-center gap-3 font-bold lg:hidden"><Signal go={!rushed && left > 10} seconds={left} className="text-xl" />{rushed ? "Opponent locked in!" : "Time left"}</div>}
                 {!mapOpen && <button className="btn btn-plain w-full !text-base lg:hidden" onClick={() => setMapOpen(true)}>Bigger map</button>}
@@ -243,7 +243,7 @@ export function DuelMatch({ id }: { id: string }) {
             {!mapOpen && (r.myGuesses.length > 0 || r.opponentWrong > 0 || r.opponentSolved) && (
               <div className="panel"><ol className="lg:max-h-[min(26rem,45vh)] lg:overflow-y-auto">
                 {r.myGuesses.map((g, i) => (
-                  <GuessRow key={i} id={g.complexId} correct={g.correct} name={g.name}>{g.correct ? "That's the one!" : <>Costs you points when the round ends<GuessMatches match={g.match} /></>}</GuessRow>
+                  <GuessRow key={i} correct={g.correct} name={g.name}>{g.correct ? "That's the one!" : <>Costs you points when the round ends<GuessMatches match={g.match} /></>}</GuessRow>
                 ))}
                 {r.opponentWrong > 0 && <GuessRow correct={false} name="Opponent">{r.opponentWrong} wrong guess{r.opponentWrong > 1 ? "es" : ""}</GuessRow>}
                 {r.opponentSolved && <GuessRow correct name="Opponent">Solved it</GuessRow>}
@@ -317,7 +317,6 @@ function Reveal({ v, nextIn, wait }: { v: DuelView; nextIn: number; /** Lets the
           <p className="font-bold">The station was</p>
           <h2 className="text-3xl leading-tight">{lr.answer?.name}</h2>
           {lr.answer && <div className="mt-2 flex items-center gap-2 text-muted"><LineMarkers ids={lr.answer.lines} size={26} />{lr.answer.borough}</div>}
-          {lr.answer && <KnownFor id={lr.answer.id} className="mt-3" />}
           <ul className="mt-4 border-t-[3px] border-ink">
             {lr.perSeat.map((p) => (
               <li key={p.seat} className="flex items-start justify-between gap-3 border-b-2 border-line py-2 last:border-0">

@@ -3,7 +3,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { GeoJSONSource, Map as MlMap, Marker } from "maplibre-gl";
 import { useEffect, useRef } from "react";
 import { inArea, type Area } from "@/lib/cut";
-import { knownFor } from "@/lib/known";
+import { knownIcon } from "@/lib/known";
 import { LANDMARKS, type Landmark } from "@/lib/landmarks";
 import { mapStyle } from "@/lib/mapStyle";
 import { BEAT, reducedMotion } from "@/lib/motion";
@@ -62,17 +62,18 @@ function pinElement(kind: MapPin["kind"]) {
   return el;
 }
 
-/** Puts the picked station's icon over the pigeon, in place of the last one's. */
-function showIcon(pin: HTMLElement, region: string, id: string) {
-  pin.querySelector(".station-bubble")?.remove();
-  const known = knownFor(region, id);
-  if (!known) return;
-  const bubble = document.createElement("div"), icon = document.createElement("div");
-  bubble.className = "station-bubble";
-  icon.className = "sprite sprite-known";
-  Object.assign(icon.style, { width: "34px", height: "34px", backgroundImage: `url(/art/known/${known.icon}.png)` });
-  bubble.append(icon);
-  pin.append(bubble);
+function popElement(icon: string, correct: boolean) {
+  const el = document.createElement("div"), pop = document.createElement("div"), moves = document.createElement("div"), art = document.createElement("div");
+  Object.assign(el.style, { pointerEvents: "none", zIndex: "4" });
+  pop.className = `station-pop ${correct ? "right" : ""}`;
+  moves.className = "moves";
+  art.className = "sprite";
+  art.style.backgroundImage = `url(/art/known/${icon}.png)`;
+  if (correct) for (let i = 0; i < 8; i++) { const ray = document.createElement("div"); ray.className = "ray"; ray.style.setProperty("--r", `${i * 45}deg`); pop.append(ray); }
+  moves.append(art);
+  pop.append(moves);
+  el.append(pop);
+  return el;
 }
 
 type Box = [left: number, top: number, right: number, bottom: number];
@@ -115,7 +116,7 @@ export function nameElement(text: string, kind: "borough" | "water" | "station",
 }
 
 /** The game board: a drawn subway map with every station as a stop. Tapping picks the nearest station (doc 02 §5). */
-export function GuessMap({ region = "nyc", complexes, center, pins, onPick, interactive = true, fitPins = false, area = null }: {
+export function GuessMap({ region = "nyc", complexes, center, pins, onPick, interactive = true, fitPins = false, area = null, landed = null }: {
   region?: string;
   complexes: ComplexSummary[];
   center: [number, number];
@@ -125,6 +126,8 @@ export function GuessMap({ region = "nyc", complexes, center, pins, onPick, inte
   fitPins?: boolean;
   /** The piece of map still in play. The rest is covered up, and its stations can't be picked. */
   area?: Area | null;
+  /** The guess being judged right now. Its station's icon pops up out of the pin until this is null again. */
+  landed?: { id: string; correct: boolean } | null;
 }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MlMap | null>(null);
@@ -161,7 +164,6 @@ export function GuessMap({ region = "nyc", complexes, center, pins, onPick, inte
     const art = mk.getElement().firstElementChild as HTMLElement;
     art.style.backgroundImage = "url(/art/pigeon-fly.png)";
     art.style.transform = "";
-    mk.getElement().querySelector(".station-bubble")?.remove();
     art.classList.add("pigeon-off");
     setTimeout(() => mk.remove(), 650);
   }
@@ -256,14 +258,9 @@ export function GuessMap({ region = "nyc", complexes, center, pins, onPick, inte
     for (const [id, w] of want) {
       const k = key(id, w.kind);
       const there = markers.current.get(k);
-      if (there && k === "pigeon") {
-        const from = there.getLngLat();
-        if (from.lng !== w.at[0] || from.lat !== w.at[1]) showIcon(there.getElement(), region, id);
-        flyTo(there, w.at);
-      }
+      if (there && k === "pigeon") flyTo(there, w.at);
       if (there) continue;
       const pin = pinElement(w.kind);
-      if (k === "pigeon") showIcon(pin, region, id);
       // The answer lands once the camera and the dotted lines have reached it.
       if (w.kind === "answer" && !opening) pin.style.setProperty("--d", `${BEAT.camera}ms`);
       markers.current.set(k, new ml.Marker({ element: pin, anchor: "bottom" }).setLngLat(w.at).addTo(m));
@@ -448,6 +445,29 @@ export function GuessMap({ region = "nyc", complexes, center, pins, onPick, inte
   // Compare by content: callers build a new pins array on every render.
   const pinKey = pins.map((p) => `${p.id}:${p.kind}`).join();
   useEffect(drawPins, [pinKey, fitPins]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const landedId = landed?.id, landedRight = !!landed?.correct;
+  useEffect(() => {
+    const m = map.current, ml = ready.current, box = el.current;
+    const c = complexes.find((x) => x.id === landedId), icon = landedId && knownIcon(region, landedId);
+    if (!m || !ml || !box || !c || !icon) return;
+    const small = box.clientHeight < 400;
+    box.classList.toggle("map-small", small);
+    // Above the pin, or beside it when there's no room above, and never under the floating columns.
+    const size = small ? 68 : 102, pin = landedRight ? 69 : 46, edge = 14;
+    const p = m.project([c.lon, c.lat]), pad = padding(box);
+    const above = p.y - pin - size - 8 >= edge;
+    const side = p.x + size + 30 < box.clientWidth - pad.right ? 1 : -1;
+    const half = size / 2;
+    const x = Math.min(Math.max(p.x + (above ? 0 : side * (half + 24)), (small ? 0 : pad.left - 24) + half + edge), box.clientWidth - (small ? 0 : pad.right - 40) - half - edge);
+    const y = Math.min(Math.max(above ? p.y - pin - 8 : p.y, size + edge), box.clientHeight - edge);
+    const pop = new ml.Marker({ element: popElement(icon, landedRight), anchor: "bottom", offset: [x - p.x, y - p.y] }).setLngLat([c.lon, c.lat]).addTo(m);
+    return () => {
+      if (reducedMotion()) { pop.remove(); return; }
+      pop.getElement().firstElementChild!.classList.add("away");
+      setTimeout(() => pop.remove(), 200);
+    };
+  }, [landedId, landedRight]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (ready.current) map.current!.getCanvas().style.cursor = interactive ? "crosshair" : ""; }, [interactive]);
 

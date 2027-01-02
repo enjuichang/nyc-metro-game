@@ -2,7 +2,7 @@
 import dynamic from "next/dynamic";
 import type { GuessFeedback } from "@/lib/types";
 import { GuessMatches } from "./GuessMatches";
-import { Direction, Signal, StationIcon, Train } from "./art";
+import { Direction, Signal, Train } from "./art";
 
 export const GuessMap = dynamic(() => import("./GuessMap").then((m) => m.GuessMap), {
   ssr: false,
@@ -77,10 +77,10 @@ function Hud({ children }: { children: React.ReactNode }) {
 }
 
 /** One guess with a WALK or DON'T WALK signal. */
-export function GuessRow({ id, correct, name, aside, children }: { /** The station, when it may be shown */ id?: string; correct: boolean; name: string; aside?: React.ReactNode; children?: React.ReactNode }) {
+export function GuessRow({ correct, name, aside, children }: { correct: boolean; name: string; aside?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <li className="drop-in flex items-center gap-3 border-b-2 border-line px-3 py-2.5 last:border-0">
-      <span className="flex flex-col items-center gap-1.5"><Signal go={correct} />{id && <StationIcon id={id} />}</span>
+      <Signal go={correct} />
       <div className="min-w-0 flex-1">
         <div className="font-bold leading-tight">{name}</div>
         <div className="text-sm leading-snug text-muted">{children}</div>
@@ -95,7 +95,7 @@ export function GuessLog({ guesses }: { guesses: GuessFeedback[] }) {
   return (
     <ol className="panel drop-in overflow-hidden">
       {guesses.map((g) => (
-        <GuessRow key={g.complexId} id={g.complexId} correct={g.correct} name={g.name} aside={!g.correct && <Direction bearing={g.bearingDeg} compass={g.compass} km={g.distanceKm} />}>
+        <GuessRow key={g.complexId} correct={g.correct} name={g.name} aside={!g.correct && <Direction bearing={g.bearingDeg} compass={g.compass} km={g.distanceKm} />}>
           {g.correct ? "That's the one!" : (
             <>
               {g.stopsAway ?? "?"} {g.stopsAway === 1 ? "stop" : "stops"} away

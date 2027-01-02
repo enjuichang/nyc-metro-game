@@ -1,13 +1,13 @@
 /**
- * One guess, step by step: the pin lands and the verdict shows, the old hint leaves, the map is cut and the camera
+ * One guess, step by step: the pin lands, its station's icon pops up and the verdict shows, the old hint leaves, the map is cut and the camera
  * moves in, and the next hint arrives. All times are in milliseconds. The CSS for each step is in globals.css.
  */
 export const BEAT = {
   /** How long a verdict stays up. The player can skip it in the daily. */
-  miss: 3200,
-  hit: 2200,
+  miss: 2400,
+  hit: 2000,
   /** Duels run on the server's clock, so the verdict is short there. */
-  duel: 1300,
+  duel: 1500,
   leave: 200,
   /** The edge of the map closing in, then the camera following. */
   cut: 500,
