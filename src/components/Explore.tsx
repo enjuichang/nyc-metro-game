@@ -1,7 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { METRIC_GROUPS, NO_DATA, SHADES, binLabels, binOf, meets, metricById, show, type ExploreData, type Filter, type Metric } from "@/lib/explore";
+import { METRIC_GROUPS, NO_DATA, SHADES, binLabels, binOf, gridBins, meets, metricById, show, type ExploreData, type Filter, type Metric, type StatGrid } from "@/lib/explore";
 import type { ComplexSummary } from "@/lib/types";
 import { LineMarkers } from "./LineMarker";
 import { StationSearch } from "./StationSearch";
@@ -10,14 +10,21 @@ const ExploreMap = dynamic(() => import("./ExploreMap").then((m) => m.ExploreMap
 
 type Row = Filter & { key: number };
 
-/** A map for studying the city: color the stations by one statistic, and filter by any of them. */
+/** A map for studying the city: color it by one statistic, and filter by any of them. */
 export function Explore({ region, center, complexes, data }: { region: string; center: [number, number]; complexes: ComplexSummary[]; data: ExploreData }) {
   const [metricId, setMetricId] = useState("income");
   const [filters, setFilters] = useState<Row[]>([]);
   const [borough, setBorough] = useState("");
   const [lowFirst, setLowFirst] = useState(false);
   const [selected, setSelected] = useState<ComplexSummary | null>(null);
+  const [grid, setGrid] = useState<StatGrid | null>(null);
   const nextKey = useRef(1);
+  // Until it arrives, or if it can't, the stations still carry the colors.
+  useEffect(() => {
+    const stop = new AbortController();
+    fetch(`/maps/${region}-stats.json`, { signal: stop.signal }).then((r) => (r.ok ? r.json() : null)).then(setGrid).catch(() => {});
+    return () => stop.abort();
+  }, [region]);
   const metric = metricById(metricId);
   const boroughs = useMemo(() => [...new Set(complexes.flatMap((c) => c.borough ?? []))].sort(), [complexes]);
 
@@ -25,6 +32,11 @@ export function Explore({ region, center, complexes, data }: { region: string; c
     const s = data.stations[c.id], v = s?.values[metric.id] ?? null;
     return { c, v, bin: v == null ? null : binOf(metric, v), on: (!borough || c.borough === borough) && meets(s, filters), text: v == null ? "No figure" : show(metric.unit, v) };
   }), [complexes, data, metric, filters, borough]);
+  const area = useMemo(() => {
+    const bins = grid && gridBins(grid, metric, filters, borough);
+    return bins && { grid, bins, text: (i: number) => { const v = grid.values[metric.id][i]; return v == null ? "No figure" : show(metric.unit, v); } };
+  }, [grid, metric, filters, borough]);
+  const unplaced = area ? filters.filter((f) => !Number.isNaN(f.value) && !grid!.values[f.metric]).map((f) => metricById(f.metric).label) : [];
   const matches = useMemo(() => dots.filter((d) => d.on).sort((a, b) => (a.v == null ? 1 : b.v == null ? -1 : lowFirst ? a.v - b.v : b.v - a.v) || a.c.name.localeCompare(b.c.name)), [dots, lowFirst]);
 
   const filtered = filters.some((f) => !Number.isNaN(f.value)) || borough !== "";
@@ -35,28 +47,29 @@ export function Explore({ region, center, complexes, data }: { region: string; c
     <div className="relative flex flex-1 flex-col gap-4 p-4 lg:block lg:h-[max(38rem,calc(100dvh-4.4rem))] lg:flex-none lg:overflow-hidden lg:p-0">
       <h1 className="sr-only">Explore the city</h1>
       <div className="h-[46dvh] shrink-0 border-[3px] border-ink lg:absolute lg:inset-0 lg:h-auto lg:border-0">
-        <ExploreMap region={region} center={center} dots={dots} selected={selected} onPick={setSelected} />
+        <ExploreMap region={region} center={center} dots={dots} area={area} selected={selected} onPick={setSelected} />
       </div>
 
       <section aria-label="Statistic and filters" className="space-y-4 lg:pointer-events-none lg:absolute lg:bottom-0 lg:left-0 lg:top-0 lg:w-[26.5rem] lg:overflow-y-auto lg:p-5 lg:[scrollbar-width:none] lg:*:pointer-events-auto">
         <div className="panel px-4 pb-5 pt-3">
-          <label htmlFor="metric" className="text-xl font-bold">Color the stations by</label>
+          <label htmlFor="metric" className="text-xl font-bold">Color the city by</label>
           <MetricSelect id="metric" value={metricId} onChange={setMetricId} className="mt-1" />
-          <Legend metric={metric} missing={dots.some((d) => d.v == null)} filtered={filtered} />
+          <Legend metric={metric} land={!!area} missing={dots.some((d) => d.v == null)} filtered={filtered} />
           <p className="mt-3 text-sm leading-snug text-muted">
             {metric.about}{data.city[metric.id] != null && <> Citywide: <strong className="text-ink">{show(metric.unit, data.city[metric.id])}</strong>.</>}
           </p>
           <p className="mt-2 text-sm leading-snug text-muted">
-            {metric.source !== "ridership" && "Covers the area within 400 m of each station, about a 5-minute walk. "}
+            {area ? "Each square, and each station, shows the 400 m around it, about a 5-minute walk. Uncolored land has too few residents" + (filtered ? " or doesn't match" : "") + ". " : metric.source === "ridership" ? "Counted at stations only. " : metric.source === "vote" ? "Shown at stations only, for the 400 m around each. " : "Covers the area within 400 m of each station, about a 5-minute walk. "}
             Source: {data.sources[metric.source]}{metric.table && ` (table ${metric.table})`}.
           </p>
         </div>
 
         <div className="panel px-4 pb-5 pt-3">
           <div className="flex items-baseline justify-between">
-            <h2 className="text-xl">Only show stations where</h2>
+            <h2 className="text-xl">Only show places where</h2>
             {(filters.length > 0 || borough) && <button onClick={() => { setFilters([]); setBorough(""); }} className="text-base text-accent underline">Clear</button>}
           </div>
+          {unplaced.length > 0 && <p className="text-sm leading-snug text-muted">{unplaced.join(" and ")}: known at stations only, so this doesn&apos;t change the colors on the land.</p>}
           <ul>
             {filters.map((f, i) => <FilterRow key={f.key} f={f} n={i + 1} onChange={(to) => change(f.key, to)} onRemove={() => setFilters((all) => all.filter((x) => x.key !== f.key))} />)}
           </ul>
@@ -120,12 +133,12 @@ function Swatch({ bin }: { bin: number | null }) {
   return <span aria-hidden className="h-4 w-4 shrink-0 border-2 border-ink" style={{ background: bin == null ? NO_DATA : SHADES[bin] }} />;
 }
 
-function Legend({ metric, missing, filtered }: { metric: Metric; missing: boolean; filtered: boolean }) {
+function Legend({ metric, land, missing, filtered }: { metric: Metric; land: boolean; missing: boolean; filtered: boolean }) {
   return (
     <ul aria-label="Colors on the map" className="mt-3 grid gap-x-3 gap-y-1 text-base leading-tight sm:grid-cols-2">
       {binLabels(metric).map((label, i) => <li key={label} className="flex items-center gap-2"><Swatch bin={i} />{label}</li>)}
-      {missing && <li className="flex items-center gap-2"><Swatch bin={null} />No figure</li>}
-      {filtered && <li className="flex items-center gap-2"><span aria-hidden className="mx-1 h-2 w-2 shrink-0 bg-[#8d7c5c]" />Doesn&apos;t match</li>}
+      {(land || missing) && <li className="flex items-center gap-2"><Swatch bin={null} />{land ? "Station" : "No figure"}</li>}
+      {filtered && <li className="flex items-center gap-2"><span aria-hidden className="mx-1 h-2 w-2 shrink-0 bg-[#8d7c5c]" />{land ? "Station, no match" : "Doesn't match"}</li>}
     </ul>
   );
 }

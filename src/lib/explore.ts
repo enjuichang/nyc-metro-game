@@ -63,6 +63,34 @@ export function meets(s: StationStats | undefined, filters: Filter[]) {
   });
 }
 
+/** The same figures for every square of land, about 200 m across, each for the 400 m around it (pipeline/build_stat_grid.py). */
+export type StatGrid = {
+  bounds: [west: number, south: number, east: number, north: number];
+  cols: number;
+  rows: number;
+  /** Squares with a figure, numbered left to right from the top. `borough` and `values` follow this order. */
+  cells: number[];
+  boroughs: string[];
+  borough: number[];
+  values: Record<string, (number | null)[]>;
+};
+
+/** Each square's color step on one measure, or null where it has no figure or misses the filters. */
+export function gridBins(g: StatGrid, metric: Metric, filters: Filter[], borough: string) {
+  const v = g.values[metric.id];
+  if (!v) return null;
+  const rules = filters.filter((f) => g.values[f.metric]);
+  return g.cells.map((_, i) => (v[i] == null || (borough && g.boroughs[g.borough[i]] !== borough) || !meets({ neighborhood: null, values: Object.fromEntries(rules.map((f) => [f.metric, g.values[f.metric][i]])) }, rules) ? null : binOf(metric, v[i])));
+}
+
+const mercator = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+/** The position in `cells` of the square at a point, or -1. */
+export function cellAt(g: StatGrid, lon: number, lat: number) {
+  const [w, s, e, n] = g.bounds;
+  const col = Math.floor(((lon - w) / (e - w)) * g.cols), row = Math.floor(((mercator(n) - mercator(lat)) / (mercator(n) - mercator(s))) * g.rows);
+  return col < 0 || row < 0 || col >= g.cols || row >= g.rows ? -1 : g.cells.indexOf(row * g.cols + col);
+}
+
 export const binOf = (m: Metric, v: number) => m.breaks.filter((b) => v >= b).length;
 
 export function show(unit: Unit, v: number) {

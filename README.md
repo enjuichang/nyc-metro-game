@@ -40,9 +40,11 @@ If a photo can't be loaded, for example because the day's Google limit is used u
 
 ## Explore map
 
-`/explore/nyc` colors every station by one statistic (income, race and ethnicity, people born outside the U.S., recent arrivals, commuting, riders, the 2024 vote)
+`/explore/nyc` colors the land and every station by one statistic (income, race and ethnicity, people born outside the U.S., recent arrivals, commuting, riders, the 2024 vote)
 and filters stations by any of them. The statistics are listed in `METRICS` in `src/lib/explore.ts`, and their values come from
-`features.json` through `src/lib/explore.server.ts`. To add one, add an entry to each. Color breaks are fixed, and all race
+`features.json` through `src/lib/explore.server.ts`. To add one, add an entry to each.
+The colors on the land come from `public/maps/nyc-stats.json`, a grid of 200 m squares made by `pipeline/build_stat_grid.py` from the same census files.
+Riders and the 2024 vote are not in it, so they color stations only. Color breaks are fixed, and all race
 and ethnicity groups share the same ones, so a shade always means the same share. These are the figures the hints use, so the page can
 also be used to look up a round's answer.
 

@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-import { METRICS, binLabels, binOf, meets, metricById, type Filter } from "./explore";
+import { readFileSync } from "node:fs";
+import { getComplexes } from "./region";
+import { METRICS, binLabels, binOf, cellAt, gridBins, meets, metricById, type Filter, type StatGrid } from "./explore";
 import { exploreData } from "./explore.server";
 
 const data = exploreData("nyc")!;
@@ -20,6 +22,22 @@ describe("explore map", () => {
     expect(count([min, max])).toBeLessThan(Math.min(count([min]), count([max])));
     const at = { neighborhood: null, values: { income: 60_000 } };
     expect(meets(at, [max, { ...max, op: "min" }])).toBe(true);
+  });
+
+  it("colors the land to match the stations on it", () => {
+    const grid: StatGrid = JSON.parse(readFileSync("public/maps/nyc-stats.json", "utf8"));
+    const m = metricById("income");
+    const near = getComplexes("nyc").flatMap((c) => {
+      const i = cellAt(grid, c.lon, c.lat), here = data.stations[c.id].values.income, land = grid.values.income[i];
+      return here == null || land == null ? [] : [Math.abs(land - here) / here];
+    });
+    expect(near.length).toBeGreaterThan(400);
+    expect(near.filter((d) => d < 0.15).length / near.length).toBeGreaterThan(0.9);
+
+    const rich = gridBins(grid, m, [{ metric: "income", op: "min", value: 150_000 }], "Queens")!;
+    expect(new Set(rich)).toEqual(new Set([null, 4]));
+    expect(rich.every((b, i) => b == null || grid.boroughs[grid.borough[i]] === "Queens")).toBe(true);
+    expect(gridBins(grid, metricById("riders"), [], "")).toBeNull();
   });
 
   it("ignores an empty box, and leaves out stations with no figure", () => {

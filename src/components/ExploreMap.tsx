@@ -1,8 +1,8 @@
 "use client";
 import "maplibre-gl/dist/maplibre-gl.css";
-import type { ExpressionSpecification, GeoJSONSource, Map as MlMap, MapMouseEvent } from "maplibre-gl";
+import type { ExpressionSpecification, GeoJSONSource, ImageSource, Map as MlMap, MapMouseEvent } from "maplibre-gl";
 import { useEffect, useRef } from "react";
-import { NO_DATA, SHADES } from "@/lib/explore";
+import { NO_DATA, SHADES, cellAt, type StatGrid } from "@/lib/explore";
 import { mapStyle } from "@/lib/mapStyle";
 import type { ComplexSummary } from "@/lib/types";
 import { NAMES, PIXELS, nameElement, sharpness } from "./GuessMap";
@@ -17,11 +17,25 @@ function fitPadding(el: HTMLElement) {
   return el.clientWidth >= 1024 ? { top: 40, bottom: 40, left: 440, right: 400 } : 20;
 }
 
-/** The city with every station colored by one measure. Stations that miss the filters shrink to a small dot. */
-export function ExploreMap({ region, center, dots, selected, onPick }: {
+/** The grid as a picture, one pixel a square. Squares with no color are left clear, so the land shows. */
+function paint(g: StatGrid, bins: (number | null)[]) {
+  const canvas = Object.assign(document.createElement("canvas"), { width: g.cols, height: g.rows });
+  const ctx = canvas.getContext("2d")!;
+  bins.forEach((bin, i) => {
+    if (bin == null) return;
+    ctx.fillStyle = SHADES[bin];
+    ctx.fillRect(g.cells[i] % g.cols, Math.floor(g.cells[i] / g.cols), 1, 1);
+  });
+  return canvas.toDataURL();
+}
+
+/** The city colored by one measure, land and stations alike. Places and stations that miss the filters lose their color, and stations that miss the filters shrink to a small dot. */
+export function ExploreMap({ region, center, dots, area, selected, onPick }: {
   region: string;
   center: [number, number];
   dots: Dot[];
+  /** Null for a measure that is only known at stations */
+  area: { grid: StatGrid; bins: (number | null)[]; text: (i: number) => string } | null;
   selected: ComplexSummary | null;
   onPick: (c: ComplexSummary | null) => void;
 }) {
@@ -29,15 +43,32 @@ export function ExploreMap({ region, center, dots, selected, onPick }: {
   const tip = useRef<HTMLDivElement>(null);
   const map = useRef<MlMap | null>(null);
   const loaded = useRef(false);
-  const latest = useRef({ dots, selected, onPick });
-  useEffect(() => { latest.current = { dots, selected, onPick }; });
+  const latest = useRef({ dots, area, selected, onPick });
+  useEffect(() => { latest.current = { dots, area, selected, onPick }; });
 
+  /** Once the land carries the colors, stations turn white, or they would vanish into it. */
   function draw() {
     if (!loaded.current) return;
     (map.current!.getSource("stations") as GeoJSONSource).setData({
       type: "FeatureCollection",
-      features: latest.current.dots.map(({ c, bin, on }) => ({ type: "Feature", properties: { id: c.id, color: bin == null ? NO_DATA : SHADES[bin], on, order: on ? 1 + (bin ?? -1) : -1 }, geometry: { type: "Point", coordinates: [c.lon, c.lat] } })),
+      features: latest.current.dots.map(({ c, bin, on }) => ({ type: "Feature", properties: { id: c.id, color: latest.current.area || bin == null ? NO_DATA : SHADES[bin], on, order: on ? 1 + (bin ?? -1) : -1 }, geometry: { type: "Point", coordinates: [c.lon, c.lat] } })),
     });
+  }
+  function drawArea() {
+    const m = map.current, a = latest.current.area;
+    if (!m || !loaded.current) return;
+    if (a) {
+      const [w, s, e, n] = a.grid.bounds, url = paint(a.grid, a.bins);
+      const source = m.getSource("area") as ImageSource | undefined;
+      if (source) source.updateImage({ url });
+      else {
+        m.addSource("area", { type: "image", url, coordinates: [[w, n], [e, n], [e, s], [w, s]] });
+        m.addLayer({ id: "area", type: "raster", source: "area", paint: { "raster-resampling": "nearest", "raster-fade-duration": 0 } }, "park");
+      }
+    }
+    const r = a ? 0.75 : 1;
+    m.setPaintProperty("stations", "circle-radius", ["interpolate", ["linear"], ["zoom"], 9.5, ["case", ["get", "on"], 4 * r, 1.5], 11, ["case", ["get", "on"], 6.5 * r, 2.5], 12, ["case", ["get", "on"], 9 * r, 3.5], 15, ["case", ["get", "on"], 14 * r, 6]]);
+    if (m.getLayer("area")) m.setLayoutProperty("area", "visibility", a ? "visible" : "none");
   }
   function select() {
     const m = map.current, s = latest.current.selected;
@@ -66,10 +97,15 @@ export function ExploreMap({ region, center, dots, selected, onPick }: {
       m.on("load", () => {
         // The lines step back so the only strong colors are the figures.
         m.setPaintProperty("lines", "line-color", "#c9ab74");
+        // The colors go on the land, under parks and water at every zoom, and show through the buildings.
+        m.moveLayer("near-land", "park");
+        m.setLayerZoomRange("park", 0, 12.5);
+        m.removeLayer("building-wall");
+        m.setPaintProperty("building", "fill-color", INK);
+        m.setPaintProperty("building", "fill-opacity", ["interpolate", ["linear"], ["zoom"], 13.6, 0, 14.2, 0.14]);
         m.addSource("stations", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         m.addSource("selected", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         m.addLayer({ id: "stations", type: "circle", source: "stations", layout: { "circle-sort-key": ["get", "order"] }, paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 9.5, ["case", ["get", "on"], 4, 1.5], 11, ["case", ["get", "on"], 6.5, 2.5], 12, ["case", ["get", "on"], 9, 3.5], 15, ["case", ["get", "on"], 14, 6]],
           "circle-color": ["case", ["get", "on"], ["get", "color"], "#8d7c5c"],
           "circle-stroke-color": INK,
           "circle-stroke-width": ["case", ["get", "on"], 1.6, 0],
@@ -93,6 +129,7 @@ export function ExploreMap({ region, center, dots, selected, onPick }: {
         settle();
         loaded.current = true;
         draw();
+        drawArea();
         if (latest.current.selected) select();
       });
 
@@ -109,13 +146,14 @@ export function ExploreMap({ region, center, dots, selected, onPick }: {
       const hide = () => { if (tip.current) tip.current.style.display = "none"; };
       m.on("click", (e) => { hide(); latest.current.onPick(under(e, 22)?.c ?? null); });
       m.on("mousemove", (e) => {
-        const d = under(e, 14), t = tip.current;
+        const d = under(e, 14), t = tip.current, a = latest.current.area;
+        const cell = d || !a ? -1 : cellAt(a.grid, e.lngLat.lng, e.lngLat.lat);
         m.getCanvas().style.cursor = d ? "pointer" : "";
         if (!t) return;
-        if (!d) { hide(); return; }
-        const p = m.project([d.c.lon, d.c.lat]);
-        t.children[0].textContent = d.c.name;
-        t.children[1].textContent = d.text;
+        if (!d && cell < 0) { hide(); return; }
+        const p = d ? m.project([d.c.lon, d.c.lat]) : e.point;
+        t.children[0].textContent = d ? d.c.name : a!.text(cell);
+        t.children[1].textContent = d ? d.text : "within 400 m of here";
         Object.assign(t.style, { display: "block", left: `${p.x}px`, top: `${p.y - 14}px` });
       });
       m.on("mouseout", hide);
@@ -130,12 +168,14 @@ export function ExploreMap({ region, center, dots, selected, onPick }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(draw, [dots]);
+  const onLand = !!area;
+  useEffect(draw, [dots, onLand]);
+  useEffect(drawArea, [area]);
   useEffect(select, [selected]);
 
   return (
     <div className="relative h-full w-full overflow-hidden">
-      <div ref={el} className="map-pixels h-full w-full" role="application" aria-label="Map of subway stations, colored by the chosen statistic. The same stations are in the list." />
+      <div ref={el} className="map-pixels h-full w-full" role="application" aria-label="Map of the city and its subway stations, colored by the chosen statistic. The same stations are in the list." />
       <div ref={tip} aria-hidden style={{ display: "none" }} className="pointer-events-none absolute z-10 w-max max-w-64 -translate-x-1/2 -translate-y-full border-[3px] border-ink bg-white px-2.5 py-1 text-center leading-tight">
         <div className="font-bold" />
         <div className="text-sm" />
