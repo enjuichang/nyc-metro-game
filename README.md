@@ -52,7 +52,7 @@ Both are optional: without `GOOGLE_MAPS_API_KEY` the ladder uses the other hints
 1. In a Google Cloud project with billing on, enable **Street View Static API** and **Maps Static API**.
 2. Create an API key, restrict it to those two APIs, and put it in `GOOGLE_MAPS_API_KEY`. It stays on the server.
 3. Under APIs & Services → Quotas, set each API's daily request limit to 300, so a month stays under the 10,000 free images per API.
-   A full round uses 2 Street View images and 1 satellite image per player, so 300 a day covers about 150 full rounds.
+   A full round uses 2 Street View images and 1 satellite image per player, so 300 a day covers about 150 full rounds. Each step a player zooms in on a photo is one more image.
 
 Rules from Google's terms that the code follows (`src/lib/imagery.ts`, `src/components/GoogleImagery.tsx`):
 images are fetched when a hint opens and never stored, cropped or altered, and a photo is never on screen together
@@ -141,6 +141,9 @@ python3 pipeline/build_places.py --data src/data/nyc
 `public/maps/nyc.json` (the drawn base map) and `public/art/*.png` (the pixel art) are generated and checked in.
 The commands are at the top of `pipeline/build_map.py` and `pipeline/build_art.py`. Colors, type and components follow
 doc 13 (visual redesign); the tokens live in `src/app/globals.css`.
+
+The landmarks, bridges and events on the map are drawn by `pipeline/build_landmarks.py public/art/places`. Where each one stands,
+its name and its size are in `src/lib/landmarks.ts`. They are the same every day, so they never hint at the answer.
 
 ## Tests
 

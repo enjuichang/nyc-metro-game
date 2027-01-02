@@ -225,8 +225,8 @@ export function view(s: DuelState, seat: Seat | null) {
           opponentSolved: opp != null && r.solvedAt[opp] != null,
           iForfeited: seat != null && !!r.forfeited[seat],
           opponentForfeited: opp != null && !!r.forfeited[opp],
-          // My own guesses with feedback; only right/wrong for the opponent, never the station.
-          myGuesses: r.outcomes.flat().filter((o) => o.seat === seat).map((o) => ({ complexId: o.complexId, name: name(o.complexId), correct: o.correct, distanceKm: o.distanceKm, penalty: o.penalty, match: matchGuess(REGION, o.complexId, r.answerId) })),
+          // My own guesses with feedback, but no distance, nor the penalty, which is worked out from it. Only right/wrong for the opponent, never the station.
+          myGuesses: r.outcomes.flat().filter((o) => o.seat === seat).map((o) => ({ complexId: o.complexId, name: name(o.complexId), correct: o.correct, match: matchGuess(REGION, o.complexId, r.answerId) })),
           opponentWrong: r.outcomes.flat().filter((o) => o.seat === opp && !o.correct).length,
         }
       : null,

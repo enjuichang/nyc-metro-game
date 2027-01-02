@@ -12,7 +12,7 @@ type Place = { id: string; lat: number; lon: number };
 function fit(a: Area, places: Place[]): Area {
   const xs = places.map((p) => p.lon), ys = places.map((p) => p.lat);
   const [west, east, south, north] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const room = Math.max(0.15 * Math.max(east - west, north - south), 0.004);
+  const room = Math.min(Math.max(0.15 * Math.max(east - west, north - south), 0.004), 0.012);
   return { west: Math.max(a.west, west - room), east: Math.min(a.east, east + room), south: Math.max(a.south, south - room), north: Math.min(a.north, north + room), stations: places.length };
 }
 

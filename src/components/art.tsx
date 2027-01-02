@@ -40,13 +40,13 @@ export function Meter({ value, label }: { value: string; label: string }) {
   );
 }
 
-/** Which way to go, and how far. */
-export function Direction({ bearing, compass, km }: { bearing: number; compass: string; km: number }) {
+/** Which way to go. The distance joins it once the round is over. */
+export function Direction({ bearing, compass, km }: { bearing: number; compass: string; km?: number }) {
   return (
-    <span className="flex shrink-0 flex-col items-center gap-0.5" title={`The station is ${km.toFixed(1)} km ${compass} of here`}>
+    <span className="flex shrink-0 flex-col items-center gap-0.5" title={`The station is ${km == null ? "" : `${km.toFixed(1)} km `}${compass} of here`}>
       <Sprite name="compass" frames={16} frame={Math.round((((bearing % 360) + 360) % 360) / 22.5) % 16} className="h-[38px] w-[38px]" />
       <span className="sr-only">{compass}</span>
-      <span className="text-sm font-bold">{km.toFixed(1)} km</span>
+      {km != null && <span className="text-sm font-bold">{km.toFixed(1)} km</span>}
     </span>
   );
 }

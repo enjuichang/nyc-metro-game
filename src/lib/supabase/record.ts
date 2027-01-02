@@ -19,7 +19,7 @@ export async function recordFinishedAttempt(userId: string, state: AttemptState,
     wrong_guesses: v.result.wrongGuesses,
     solved: v.result.solved,
     final_guess_complex_id: final?.complexId ?? null,
-    distance_m: final ? Math.round(final.distanceKm * 1000) : null,
+    distance_m: final?.distanceKm == null ? null : Math.round(final.distanceKm * 1000),
     score: v.result.score,
     scoring_version: SCORING_VERSION,
   });

@@ -1,14 +1,15 @@
-import { fetchImagery, readImageryToken } from "@/lib/imagery";
+import { fetchImagery, readImageryToken, readZoom } from "@/lib/imagery";
 
 const NO_STORE = { "cache-control": "no-store" };
 
 /** A hint image. Players only get a token once the server has opened that hint for them. */
-export async function GET(_req: Request, ctx: RouteContext<"/api/v1/imagery/[token]">) {
+export async function GET(req: Request, ctx: RouteContext<"/api/v1/imagery/[token]">) {
   const { token } = await ctx.params;
   const ref = readImageryToken(token);
-  if (!ref) return Response.json({ error: "not_found" }, { status: 404, headers: NO_STORE });
+  const zoom = readZoom(new URL(req.url).searchParams);
+  if (!ref || !zoom) return Response.json({ error: "not_found" }, { status: 404, headers: NO_STORE });
   try {
-    const img = await fetchImagery(ref);
+    const img = await fetchImagery(ref, zoom);
     if (!img) return Response.json({ error: "no_image" }, { status: 404, headers: NO_STORE });
     // Nothing is stored here. The player's own browser may keep the image only as long as Google's header says.
     const maxAge = /max-age=(\d+)/.exec(img.headers.get("cache-control") ?? "")?.[1];

@@ -130,6 +130,7 @@ export function DailyGame({ region, gameName, center, date, past }: { region: st
       <GameStage
         mapOpen={mapOpen && !done}
         mapInFlow={!!done}
+        photoChrome={done ? undefined : "26rem"}
         onCloseMap={() => setMapOpen(false)}
         // The same map stays mounted through the result, so it flies to the answer.
         map={<MapSlot><GuessMap region={region} complexes={complexes} center={center} pins={pins} area={area} paused={panel.panel === "photos"} onPick={setSelected} interactive={!done} fitPins={!!done} /></MapSlot>}
