@@ -23,6 +23,8 @@ export type ComplexFeatures = {
     median_income: number | null;
     foreign_born: number | null;
     commute: Record<"transit" | "car" | "walk" | "bike" | "home" | "other", number> | null;
+    /** Came to the U.S. in 2010 or later, and lived in another state or country a year ago (pipeline/build_newcomers.py) */
+    newcomers?: Record<"since_2010" | "since_2010_share" | "past_year" | "past_year_share", number>;
   } | null;
   /** 2024 presidential vote shares, area-weighted over election districts within 400 m */
   election_2024?: { harris: number; trump: number; votes: number } | null;
@@ -48,6 +50,7 @@ export type EnrichMeta = {
     foreign_born: number;
     race: Record<"hispanic" | "white" | "black" | "asian", number>;
     transit_commute: number;
+    newcomers: Record<"since_2010_share" | "past_year_share", number>;
     harris_2024: number;
   };
 };

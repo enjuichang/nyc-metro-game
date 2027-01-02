@@ -38,6 +38,16 @@ about the answer. `src/lib/ladderPick.ts` lists what each step can show:
 
 If a photo can't be loaded, for example because the day's Google limit is used up, the step shows a fact instead.
 
+## Explore map
+
+`/explore/nyc` colors the land and every station by one statistic (income, race and ethnicity, people born outside the U.S., recent arrivals, commuting, riders, the 2024 vote)
+and filters stations by any of them. The statistics are listed in `METRICS` in `src/lib/explore.ts`, and their values come from
+`features.json` through `src/lib/explore.server.ts`. To add one, add an entry to each.
+The colors on the land come from `public/maps/nyc-stats.json`, a grid of 200 m squares made by `pipeline/build_stat_grid.py` from the same census files.
+Riders and the 2024 vote are not in it, so they color stations only. Color breaks are fixed, and all race
+and ethnicity groups share the same ones, so a shade always means the same share. These are the figures the hints use, so the page can
+also be used to look up a round's answer.
+
 ## Archive
 
 `/archive/nyc` lists today's puzzle and the past 7 days (`ARCHIVE_DAYS` in `src/lib/archive.ts`), all playable. The oldest
@@ -126,7 +136,7 @@ Census, election and ridership hints come from a second step that adds to `featu
 ```bash
 pip install shapely pyproj pyshp
 npm run fetch:enrich   # ACS 5-year tables, 2020 tracts, MTA ridership, NYC BOE 2024 results, ED boundaries -> .cache/
-npm run build:enrich   # writes census, election_2024 and ridership into features.json, plus enrich_meta.json
+npm run build:enrich   # writes census (with newcomers), election_2024 and ridership into features.json, plus enrich_meta.json
 ```
 
 What is around each station (shops, landmarks, skyline, tracks) comes from OpenStreetMap. Run this last, because it also adds to `features.json`:
